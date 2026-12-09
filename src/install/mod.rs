@@ -67,6 +67,17 @@ pub struct Reporter {
 }
 
 impl Reporter {
+    /// A reporter not tied to a running job (tests), with its own cancel flag.
+    #[cfg(test)]
+    pub(crate) fn detached() -> Reporter {
+        Reporter {
+            status: Arc::new(Mutex::new(JobStatus::default())),
+            cancel: Arc::new(AtomicBool::new(false)),
+            child: Arc::new(Mutex::new(None)),
+            last_wake: Instant::now(),
+        }
+    }
+
     /// Update the phase line and fraction; wakes the UI at most every 50 ms.
     pub fn report(&mut self, phase: impl Into<String>, fraction: Option<f64>) {
         if let Ok(mut status) = self.status.lock() {

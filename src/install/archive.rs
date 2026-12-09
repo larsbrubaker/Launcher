@@ -12,6 +12,7 @@ pub fn extract(archive: &Path, kind: ArchiveKind, dest: &Path) -> Result<(), Str
     match kind {
         ArchiveKind::Zip => extract_zip(archive, dest),
         ArchiveKind::TarGz => extract_tar_gz(archive, dest),
+        ArchiveKind::Setup => Err("a setup exe is unpacked by ni-payload, not extracted".to_string()),
     }
 }
 

@@ -6,7 +6,10 @@ launcher. Built on [agg-gui](https://github.com/larsbrubaker/agg-gui), like the 
 
 - **Install** downloads this platform's package from the app's latest GitHub Release when
   there is one (`<app>-<version>-windows-x86_64.zip`, `-macos-universal.zip`,
-  `-linux-x86_64.tar.gz`, as HDTreeMap's release workflow publishes).
+  `-linux-x86_64.tar.gz`, as HDTreeMap's release workflow publishes). On Windows a
+  NativeInstaller setup beside the zip (`<app>-<version>-windows-x86_64-setup.exe`, packed
+  with `ni_payload::RUST_APPS_MAGIC`) is preferred: [ni-payload](https://crates.io/crates/ni-payload)
+  checks every file's SHA-256 and swaps the new version in all or nothing.
 - **Build & install** is used when an app has no release for this platform yet: the launcher
   shallow-clones the app and the sibling repositories it needs (agg-gui, agg-rust, …) side by
   side, runs `cargo build --release`, and installs the program. Needs git and Rust.

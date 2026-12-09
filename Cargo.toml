@@ -33,6 +33,8 @@ ureq = "3"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 flate2 = "1"
 tar = "0.4"
+# NativeInstaller setups (the family's Windows package): verified, all-or-nothing unpack.
+ni-payload = "0.1"
 # The per-user data folder that holds installed apps and source checkouts.
 dirs = "7"
 # Open web demos, GitHub pages and folders.
