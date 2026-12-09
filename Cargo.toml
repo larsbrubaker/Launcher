@@ -38,12 +38,8 @@ dirs = "7"
 # Open web demos, GitHub pages and folders.
 opener = { version = "0.9", features = ["reveal"] }
 
-# ---------------------------------------------------------------------------
-# Local development override: the rust-apps superproject lays out agg-gui as a sibling.
-# ---------------------------------------------------------------------------
-[patch.crates-io]
-agg-gui = { path = "../agg-gui/agg-gui" }
-agg-gui-shell = { path = "../agg-gui/agg-gui-shell" }
+# Inside the rust-apps superproject, rust-apps/.cargo/config.toml patches agg-gui and its family
+# to the local checkouts; a standalone clone builds against crates.io.
 
 # agg-gui's generic rendering code is monomorphized into the calling crate, so the crate needs
 # opt-level 1 in debug builds as well as the dependency override.
