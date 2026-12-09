@@ -1,0 +1,45 @@
+# Rust Apps Launcher
+
+One window that lists the public [rust-apps](https://github.com/larsbrubaker/rust-apps)
+applications and installs, updates and runs them, in the spirit of a desktop app suite
+launcher. Built on [agg-gui](https://github.com/larsbrubaker/agg-gui), like the apps it launches.
+
+- **Install** downloads this platform's package from the app's latest GitHub Release when
+  there is one (`<app>-<version>-windows-x86_64.zip`, `-macos-universal.zip`,
+  `-linux-x86_64.tar.gz`, as HDTreeMap's release workflow publishes).
+- **Build & install** is used when an app has no release for this platform yet: the launcher
+  shallow-clones the app and the sibling repositories it needs (agg-gui, agg-rust, …) side by
+  side, runs `cargo build --release`, and installs the program. Needs git and Rust.
+- **Update** appears when a newer release is published, or new commits land for an app built
+  from source. **Update N apps** in the toolbar updates them all.
+- Web-only apps and the libraries open their live demos in the browser.
+- **…** on a card: show the install folder, uninstall, rebuild from source, clear the build
+  cache, hide the card.
+
+Everything lives in one per-user folder (`%LOCALAPPDATA%\RustAppsLauncher` on Windows,
+`~/Library/Application Support/RustAppsLauncher` on macOS, `~/.local/share/RustAppsLauncher`
+on Linux): `apps/` (installed copies), `src/` (source checkouts and their build caches),
+`launcher.json` (settings) and `github_cache.json`.
+
+GitHub data is cached for 15 minutes. Unauthenticated API use is limited to 60 calls an hour;
+set `GITHUB_TOKEN` to lift that.
+
+## Build and run
+
+The crate path-depends on the sibling `../agg-gui` checkout, as the other rust-apps do.
+
+```sh
+cargo run --release
+cargo test
+```
+
+`LAUNCHER_SCREENSHOT=out.png` renders one frame and exits (`LAUNCHER_OFFLINE=1` skips
+GitHub); `LAUNCHER_HOME=<dir>` uses another data folder.
+`cargo run --example install_smoke -- <app-id>` installs one app headless, printing progress;
+`cargo run --example dump_layout` prints the widget tree's bounds.
+
+## Adding an app
+
+Add an `AppEntry` to `src/catalog.rs`: its repository, the Cargo package and binary that
+make the desktop program, and the sibling repositories its `Cargo.toml` reaches by
+relative path.

@@ -1,0 +1,30 @@
+//! # Rust Apps Launcher
+//!
+//! One window listing the public rust-apps applications, with Install / Update / Open for
+//! each and links to their web demos and GitHub pages.
+//!
+//! - [`catalog`] — the built-in list of apps and libraries.
+//! - [`github`] — latest releases and last pushes from the GitHub API (cached).
+//! - [`install`] — release downloads, from-source builds, launching.
+//! - [`store`] — the data folder and the saved settings.
+//! - [`state`] — `LauncherState`, the UI's model and actions.
+//! - [`ui`] — the widget tree (agg-gui).
+
+pub mod catalog;
+pub mod fonts;
+pub mod github;
+pub mod install;
+pub mod platform;
+pub mod state;
+pub mod store;
+pub mod ui;
+
+pub use fonts::{install_theme_and_fonts, Fonts};
+pub use state::LauncherState;
+
+pub const APP_TITLE: &str = "Rust Apps Launcher";
+
+/// Build the whole app over `state`.
+pub fn build_app(state: &LauncherState) -> agg_gui::App {
+    agg_gui::App::new(ui::build_root(state))
+}

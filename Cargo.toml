@@ -1,0 +1,59 @@
+# Rust Apps Launcher: one window that lists the public rust-apps applications and installs,
+# updates and runs them (see README.md).
+#
+# Native only: a launcher installs and starts desktop programs, which a browser page cannot.
+[package]
+name = "rust-apps-launcher"
+version = "0.1.0"
+edition = "2021"
+# wgpu (under agg-gui-shell) needs 1.87; agg-rust (a path dependency of agg-gui) needs 1.88.
+rust-version = "1.88"
+authors = ["Lars Brubaker"]
+license = "MIT"
+repository = "https://github.com/larsbrubaker/Launcher"
+description = "Install, update and run the rust-apps applications from one window."
+default-run = "rust-apps-launcher"
+
+[[bin]]
+name = "rust-apps-launcher"
+path = "src/main.rs"
+
+[lib]
+name = "launcher"
+path = "src/lib.rs"
+
+[dependencies]
+agg-gui = "0.8"
+agg-gui-shell = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# GitHub API and release downloads (blocking, on worker threads).
+ureq = "2"
+# Release archives: .zip (Windows, macOS) and .tar.gz (Linux).
+zip = { version = "2", default-features = false, features = ["deflate"] }
+flate2 = "1"
+tar = "0.4"
+# The per-user data folder that holds installed apps and source checkouts.
+dirs = "6"
+# Open web demos, GitHub pages and folders.
+opener = { version = "0.8", features = ["reveal"] }
+
+# ---------------------------------------------------------------------------
+# Local development override: the rust-apps superproject lays out agg-gui as a sibling.
+# ---------------------------------------------------------------------------
+[patch.crates-io]
+agg-gui = { path = "../agg-gui/agg-gui" }
+agg-gui-shell = { path = "../agg-gui/agg-gui-shell" }
+
+# agg-gui's generic rendering code is monomorphized into the calling crate, so the crate needs
+# opt-level 1 in debug builds as well as the dependency override.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
