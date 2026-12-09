@@ -13,6 +13,7 @@
 pub mod catalog;
 pub mod fonts;
 pub mod github;
+pub mod icon;
 pub mod install;
 pub mod platform;
 pub mod state;

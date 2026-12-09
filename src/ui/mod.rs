@@ -7,6 +7,7 @@
 pub mod card;
 pub mod grid;
 pub mod kit;
+pub mod table;
 
 use std::sync::Arc;
 
@@ -227,8 +228,17 @@ fn cards(state: &LauncherState) -> Box<dyn Widget> {
             if entries.is_empty() {
                 return empty_message(&s);
             }
+            if s.list_view() {
+                let mut rows = vec![table::header(&s)];
+                let mut heights = vec![table::HEADER_H];
+                for e in entries {
+                    heights.push(table::row_height(&s, e));
+                    rows.push(table::row(&s, e));
+                }
+                return Box::new(grid::CardGrid::list(rows, heights));
+            }
             let cards = entries.into_iter().map(|e| card::card(&s, e)).collect();
-            Box::new(grid::CardGrid::new(cards, s.list_view()))
+            Box::new(grid::CardGrid::new(cards))
         },
     )
     .with_h_anchor(HAnchor::STRETCH);

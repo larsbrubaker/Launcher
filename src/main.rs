@@ -17,7 +17,12 @@ fn main() -> Result<(), ShellError> {
     let mut config = ShellConfig::new(APP_TITLE)
         .with_logical_size(1440.0, 980.0)
         .with_min_logical_size(560.0, 420.0)
-        .with_device_label("rust-apps-launcher");
+        .with_device_label("rust-apps-launcher")
+        .with_icon_rgba(
+            launcher::icon::rgba(launcher::icon::WINDOW_SIZE),
+            launcher::icon::WINDOW_SIZE,
+            launcher::icon::WINDOW_SIZE,
+        );
     if let Some(path) = &screenshot {
         let frames = std::env::var("LAUNCHER_SCREENSHOT_FRAMES")
             .ok()

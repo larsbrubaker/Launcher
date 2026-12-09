@@ -18,6 +18,10 @@ pub mod fa {
     pub const GLOBE: char = '\u{f0ac}';
     pub const SEARCH: char = '\u{f002}';
     pub const EYE_SLASH: char = '\u{f070}';
+    pub const EYE: char = '\u{f06e}';
+    pub const TIMES: char = '\u{f00d}';
+    pub const CARET_DOWN: char = '\u{f0d7}';
+    pub const ARROW_RIGHT: char = '\u{f061}';
     pub const ROCKET: char = '\u{f135}';
 }
 
@@ -54,6 +58,10 @@ mod tests {
             fa::SEARCH,
             fa::EYE_SLASH,
             fa::ROCKET,
+            fa::EYE,
+            fa::TIMES,
+            fa::CARET_DOWN,
+            fa::ARROW_RIGHT,
         ] {
             assert!(fonts.ui.has_glyph(c), "missing U+{:04X}", c as u32);
         }

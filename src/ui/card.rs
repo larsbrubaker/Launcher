@@ -94,7 +94,7 @@ fn build_card(state: &LauncherState, entry: &'static AppEntry) -> Box<dyn Widget
     }
     column = column.add_flex(Box::new(Spacer::new()), 1.0);
     if state.is_expanded(entry.id) {
-        column = column.add(more_row(state, entry));
+        column = column.add(more_row(state, entry, PAD));
     }
     column = column.add(action_row(state, entry, &status));
     Box::new(column)
@@ -112,7 +112,7 @@ fn version_strip(state: &LauncherState, entry: &'static AppEntry, status: &CardS
     let text = match (status, &installed) {
         (CardStatus::Installed { update: Some(_) }, Some(i)) => match &latest {
             Some(l) if i.source == InstallSource::Release || l != &i.version => {
-                format!("{} → {}", i.version, l)
+                format!("{}  {}  {}", i.version, fa::ARROW_RIGHT, l)
             }
             _ => format!("v{}  ·  new commits", i.version),
         },
@@ -167,29 +167,40 @@ fn link_button(state: &LauncherState, label: &str, url: String) -> agg_gui::widg
 /// The rounded accent tile with the app's Font Awesome glyph.
 fn app_icon(entry: &'static AppEntry, font: &Arc<agg_gui::text::Font>) -> Box<dyn Widget> {
     let font = Arc::clone(font);
-    let color = accent_color(entry.accent);
     let size = 56.0;
     Box::new(
-        Painted::new(Size::new(size, size), move |ctx, w, h| {
-            let lighter = color.lerp(Color::white(), 0.18);
-            ctx.set_fill_color(Color::rgba(0.0, 0.0, 0.0, 0.10));
-            ctx.begin_path();
-            ctx.rounded_rect(1.0, -2.0, w - 2.0, h - 1.0, 10.0);
-            ctx.fill();
-            ctx.set_fill_color(color);
-            ctx.begin_path();
-            ctx.rounded_rect(0.0, 0.0, w, h, 10.0);
-            ctx.fill();
-            ctx.set_fill_color(lighter);
-            ctx.begin_path();
-            ctx.rounded_rect(0.0, h * 0.5, w, h * 0.5, 10.0);
-            ctx.rect(0.0, h * 0.5, w, 10.0);
-            ctx.fill();
-            ctx.set_fill_color(Color::white());
-            text_centered(ctx, &font, 26.0, &entry.icon.to_string(), w / 2.0, h / 2.0);
-        })
-        .with_v_anchor(VAnchor::CENTER),
+        Painted::new(Size::new(size, size), move |ctx, w, _h| paint_icon(ctx, &font, entry, 0.0, 0.0, w))
+            .with_v_anchor(VAnchor::CENTER),
     )
+}
+
+/// The app's icon tile, `size` square, with its lower-left corner at (`x`, `y`).
+pub(crate) fn paint_icon(
+    ctx: &mut dyn DrawCtx,
+    font: &Arc<agg_gui::text::Font>,
+    entry: &AppEntry,
+    x: f64,
+    y: f64,
+    size: f64,
+) {
+    let color = accent_color(entry.accent);
+    let lighter = color.lerp(Color::white(), 0.18);
+    let r = (size * 0.18).round();
+    ctx.set_fill_color(Color::rgba(0.0, 0.0, 0.0, 0.10));
+    ctx.begin_path();
+    ctx.rounded_rect(x + 1.0, y - 2.0, size - 2.0, size - 1.0, r);
+    ctx.fill();
+    ctx.set_fill_color(color);
+    ctx.begin_path();
+    ctx.rounded_rect(x, y, size, size, r);
+    ctx.fill();
+    ctx.set_fill_color(lighter);
+    ctx.begin_path();
+    ctx.rounded_rect(x, y + size * 0.5, size, size * 0.5, r);
+    ctx.rect(x, y + size * 0.5, size, r);
+    ctx.fill();
+    ctx.set_fill_color(Color::white());
+    text_centered(ctx, font, size * 0.46, &entry.icon.to_string(), x + size / 2.0, y + size / 2.0);
 }
 
 /// The two-tone name over the tagline.
@@ -223,7 +234,7 @@ fn name_block(entry: &'static AppEntry, font: &Arc<agg_gui::text::Font>) -> Box<
 
 // ---------------------------------------------------------------------- badge
 
-fn badge_text(state: &LauncherState, entry: &AppEntry, status: &CardStatus) -> Option<String> {
+pub(crate) fn badge_text(state: &LauncherState, entry: &AppEntry, status: &CardStatus) -> Option<String> {
     Some(match status {
         CardStatus::Installed { update: Some(_) } => "Update available".to_string(),
         CardStatus::Installed { .. } if state.is_running(entry.id) => "Running".to_string(),
@@ -243,32 +254,58 @@ fn badge_text(state: &LauncherState, entry: &AppEntry, status: &CardStatus) -> O
 
 fn badge_widget(text: String, font: &Arc<agg_gui::text::Font>) -> Box<dyn Widget> {
     let font = Arc::clone(font);
-    let label = caps(&text);
-    let width = kit::measure(&font, 9.5, &label) + 16.0;
-    let warm = text == "Update available";
+    let badge = Badge::new(&text);
+    let width = badge.width(&font);
     Box::new(
-        Painted::new(Size::new(width, 20.0), move |ctx, w, h| {
-            let v = ctx.visuals();
-            let (fill, stroke, ink) = if warm {
-                (
-                    Color::from_rgb8(0xfb, 0xf1, 0xd5),
-                    Color::from_rgb8(0xc9, 0xa2, 0x3e),
-                    Color::from_rgb8(0x7a, 0x5a, 0x0a),
-                )
-            } else {
-                (Color::transparent(), kit::rule(&v), v.text_dim)
-            };
-            fill_rect(ctx, Rect::new(0.0, 0.0, w, h), fill);
-            ctx.set_stroke_color(stroke);
-            ctx.set_line_width(1.0);
-            ctx.begin_path();
-            ctx.rect(0.5, 0.5, w - 1.0, h - 1.0);
-            ctx.stroke();
-            ctx.set_fill_color(ink);
-            text_centered(ctx, &font, 9.5, &label, w / 2.0, h / 2.0);
-        })
-        .with_margin(Insets::from_sides(PAD, PAD, 14.0, 0.0)),
+        Painted::new(Size::new(width, BADGE_H), move |ctx, w, _h| badge.paint(ctx, &font, 0.0, 0.0, w))
+            .with_margin(Insets::from_sides(PAD, PAD, 14.0, 0.0)),
     )
+}
+
+pub(crate) const BADGE_H: f64 = 20.0;
+const BADGE_FONT: f64 = 9.5;
+
+/// A small outlined capitals label; "Update available" is tinted amber.
+pub(crate) struct Badge {
+    label: String,
+    warm: bool,
+}
+
+impl Badge {
+    pub(crate) fn new(text: &str) -> Badge {
+        Badge {
+            label: caps(text),
+            warm: text == "Update available",
+        }
+    }
+
+    fn width(&self, font: &Arc<agg_gui::text::Font>) -> f64 {
+        kit::measure(font, BADGE_FONT, &self.label) + 16.0
+    }
+
+    /// Paint with the lower-left corner at (`x`, `y`), at most `max_w` wide.
+    pub(crate) fn paint(&self, ctx: &mut dyn DrawCtx, font: &Arc<agg_gui::text::Font>, x: f64, y: f64, max_w: f64) {
+        let v = ctx.visuals();
+        let w = self.width(font).min(max_w);
+        let h = BADGE_H;
+        let (fill, stroke, ink) = if self.warm {
+            (
+                Color::from_rgb8(0xfb, 0xf1, 0xd5),
+                Color::from_rgb8(0xc9, 0xa2, 0x3e),
+                Color::from_rgb8(0x7a, 0x5a, 0x0a),
+            )
+        } else {
+            (Color::transparent(), kit::rule(&v), v.text_dim)
+        };
+        fill_rect(ctx, Rect::new(x, y, w, h), fill);
+        ctx.set_stroke_color(stroke);
+        ctx.set_line_width(1.0);
+        ctx.begin_path();
+        ctx.rect(x.floor() + 0.5, y.floor() + 0.5, w - 1.0, h - 1.0);
+        ctx.stroke();
+        ctx.set_fill_color(ink);
+        text_centered(ctx, font, BADGE_FONT, &self.label, x + w / 2.0, y + h / 2.0);
+    }
 }
 
 // ---------------------------------------------------------------------- actions
@@ -367,13 +404,13 @@ fn action_row(state: &LauncherState, entry: &'static AppEntry, status: &CardStat
 }
 
 /// Secondary actions shown under the card body after "…".
-fn more_row(state: &LauncherState, entry: &'static AppEntry) -> Box<dyn Widget> {
+pub(crate) fn more_row(state: &LauncherState, entry: &'static AppEntry, left: f64) -> Box<dyn Widget> {
     let font = Arc::clone(&state.fonts().ui);
     let id = entry.id;
     let mut row = FlexRow::new()
         .with_gap(6.0)
         .with_h_anchor(HAnchor::STRETCH)
-        .with_margin(Insets::from_sides(PAD, 8.0, 10.0, 0.0));
+        .with_margin(Insets::from_sides(left, 8.0, 10.0, 0.0));
     let small = |label: &str, action: Box<dyn FnMut()>| -> Box<dyn Widget> {
         Box::new(
             outline_button(label, &font)
@@ -409,7 +446,7 @@ fn more_row(state: &LauncherState, entry: &'static AppEntry) -> Box<dyn Widget> 
 }
 
 /// The job's phase text over a thin progress bar; repaints itself while the job runs.
-fn progress_line(state: &LauncherState, entry: &'static AppEntry) -> Box<dyn Widget> {
+pub(crate) fn progress_line(state: &LauncherState, entry: &'static AppEntry) -> Box<dyn Widget> {
     let s = state.clone();
     let font = Arc::clone(&state.fonts().ui);
     let started = std::time::Instant::now();

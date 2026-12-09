@@ -1,5 +1,6 @@
-//! The card grid: as many equal columns as fit (one in list view), every card in a row the
-//! same height, separated by 1-px rules like a printed table.
+//! The card grid: as many equal columns as fit, every card in a row the same height,
+//! separated by 1-px rules like a printed table. In list view it stacks the table header
+//! and rows, each at its own height.
 
 use agg_gui::{DrawCtx, Event, EventResult, HAnchor, Rect, Size, Widget, WidgetBase};
 
@@ -8,35 +9,41 @@ use crate::ui::kit;
 /// Narrowest a grid column gets before the grid drops a column.
 pub const MIN_CARD_W: f64 = 330.0;
 pub const CARD_H: f64 = 340.0;
-pub const LIST_CARD_H: f64 = 280.0;
 
 pub struct CardGrid {
     bounds: Rect,
     children: Vec<Box<dyn Widget>>,
     base: WidgetBase,
-    list: bool,
+    /// List view: one height per child (header first); grid view: empty.
+    heights: Vec<f64>,
     columns: usize,
 }
 
 impl CardGrid {
-    pub fn new(cards: Vec<Box<dyn Widget>>, list: bool) -> CardGrid {
+    pub fn new(cards: Vec<Box<dyn Widget>>) -> CardGrid {
+        Self::with_heights(cards, Vec::new())
+    }
+
+    /// The list view: `rows` stacked full width, row `i` `heights[i]` tall.
+    pub fn list(rows: Vec<Box<dyn Widget>>, heights: Vec<f64>) -> CardGrid {
+        assert_eq!(rows.len(), heights.len());
+        Self::with_heights(rows, heights)
+    }
+
+    fn with_heights(children: Vec<Box<dyn Widget>>, heights: Vec<f64>) -> CardGrid {
         let mut base = WidgetBase::new();
         base.h_anchor = HAnchor::STRETCH;
         CardGrid {
             bounds: Rect::default(),
-            children: cards,
+            children,
             base,
-            list,
+            heights,
             columns: 1,
         }
     }
 
-    fn card_h(&self) -> f64 {
-        if self.list {
-            LIST_CARD_H
-        } else {
-            CARD_H
-        }
+    fn is_list(&self) -> bool {
+        !self.heights.is_empty()
     }
 }
 
@@ -54,10 +61,22 @@ impl Widget for CardGrid {
 
     fn layout(&mut self, available: Size) -> Size {
         let width = available.width.max(1.0);
-        let cols = columns_for(width, self.list);
+        if self.is_list() {
+            self.columns = 1;
+            let height: f64 = self.heights.iter().sum::<f64>() + 1.0;
+            let mut top = height;
+            for (child, h) in self.children.iter_mut().zip(&self.heights) {
+                top -= h;
+                let size = Size::new(width, *h);
+                child.layout(size);
+                child.set_bounds(Rect::new(0.0, top, width, *h));
+            }
+            return Size::new(width, height);
+        }
+        let cols = columns_for(width, false);
         self.columns = cols;
         let rows = self.children.len().div_ceil(cols);
-        let card_h = self.card_h();
+        let card_h = CARD_H;
         let height = rows as f64 * card_h + 1.0;
         for (i, child) in self.children.iter_mut().enumerate() {
             let (row, col) = (i / cols, i % cols);

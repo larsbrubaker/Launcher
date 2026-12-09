@@ -421,6 +421,10 @@ impl LauncherState {
         settings.hidden.hash(&mut h);
         (settings.sort as u8).hash(&mut h);
         settings.list_view.hash(&mut h);
+        // A list row grows when its "…" actions open.
+        if settings.list_view {
+            self.0.expanded.borrow().hash(&mut h);
+        }
         settings.installed.keys().collect::<Vec<_>>().hash(&mut h);
         self.0.cache.borrow().fetched_at.hash(&mut h);
         h.finish()

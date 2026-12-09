@@ -15,6 +15,11 @@ launcher. Built on [agg-gui](https://github.com/larsbrubaker/agg-gui), like the 
 - Web-only apps and the libraries open their live demos in the browser.
 - **…** on a card: show the install folder, uninstall, rebuild from source, clear the build
   cache, hide the card.
+- Two views: a grid of cards, or a list laid out as a table (app, status, version, last
+  update, actions). Click a column name to sort by it.
+
+The icon is drawn by `src/icon.rs` (window icon) and written to `assets/icon/` by
+`cargo run --release --example make_icon` (PNGs and `launcher.ico` for the release exe).
 
 Everything lives in one per-user folder (`%LOCALAPPDATA%\RustAppsLauncher` on Windows,
 `~/Library/Application Support/RustAppsLauncher` on macOS, `~/.local/share/RustAppsLauncher`
