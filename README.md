@@ -26,7 +26,8 @@ set `GITHUB_TOKEN` to lift that.
 
 ## Build and run
 
-The crate path-depends on the sibling `../agg-gui` checkout, as the other rust-apps do.
+Inside the rust-apps superproject, `rust-apps/.cargo/config.toml` builds it against the local
+agg-gui checkout; cloned on its own, it uses agg-gui from crates.io.
 
 ```sh
 cargo run --release
