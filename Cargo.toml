@@ -28,15 +28,15 @@ agg-gui-shell = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # GitHub API and release downloads (blocking, on worker threads).
-ureq = "2"
+ureq = "3"
 # Release archives: .zip (Windows, macOS) and .tar.gz (Linux).
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 flate2 = "1"
 tar = "0.4"
 # The per-user data folder that holds installed apps and source checkouts.
-dirs = "6"
+dirs = "7"
 # Open web demos, GitHub pages and folders.
-opener = { version = "0.8", features = ["reveal"] }
+opener = { version = "0.9", features = ["reveal"] }
 
 # ---------------------------------------------------------------------------
 # Local development override: the rust-apps superproject lays out agg-gui as a sibling.

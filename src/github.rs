@@ -84,40 +84,41 @@ impl Cache {
 
 /// An HTTP agent with the headers GitHub wants.
 pub fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
+    ureq::Agent::config_builder()
         .user_agent(USER_AGENT)
-        .timeout_connect(std::time::Duration::from_secs(15))
-        .timeout_read(std::time::Duration::from_secs(60))
+        .timeout_connect(Some(std::time::Duration::from_secs(15)))
+        .timeout_recv_response(Some(std::time::Duration::from_secs(60)))
         .build()
+        .into()
 }
 
 fn api_get(agent: &ureq::Agent, url: &str) -> Result<Option<serde_json::Value>, String> {
     let mut request = agent
         .get(url)
-        .set("Accept", "application/vnd.github+json")
-        .set("X-GitHub-Api-Version", "2022-11-28");
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28");
     if let Ok(token) = std::env::var("GITHUB_TOKEN") {
         if !token.is_empty() {
-            request = request.set("Authorization", &format!("Bearer {token}"));
+            request = request.header("Authorization", &format!("Bearer {token}"));
         }
     }
     match request.call() {
-        Ok(response) => {
-            let mut body = String::new();
-            response
-                .into_reader()
-                .take(8 * 1024 * 1024)
-                .read_to_string(&mut body)
+        Ok(mut response) => {
+            let body = response
+                .body_mut()
+                .with_config()
+                .limit(8 * 1024 * 1024)
+                .read_to_string()
                 .map_err(|e| e.to_string())?;
             serde_json::from_str(&body)
                 .map(Some)
                 .map_err(|e| e.to_string())
         }
-        Err(ureq::Error::Status(404, _)) => Ok(None),
-        Err(ureq::Error::Status(403, _)) | Err(ureq::Error::Status(429, _)) => Err(
+        Err(ureq::Error::StatusCode(404)) => Ok(None),
+        Err(ureq::Error::StatusCode(403 | 429)) => Err(
             "GitHub rate limit reached; try again later or set GITHUB_TOKEN".to_string(),
         ),
-        Err(ureq::Error::Status(code, _)) => Err(format!("GitHub answered {code} for {url}")),
+        Err(ureq::Error::StatusCode(code)) => Err(format!("GitHub answered {code} for {url}")),
         Err(e) => Err(e.to_string()),
     }
 }
@@ -215,9 +216,11 @@ pub fn download(
 ) -> Result<(), String> {
     let response = agent.get(url).call().map_err(|e| e.to_string())?;
     let total = response
-        .header("Content-Length")
+        .headers()
+        .get("Content-Length")
+        .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<u64>().ok());
-    let mut reader = response.into_reader();
+    let mut reader = response.into_body().into_reader();
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }

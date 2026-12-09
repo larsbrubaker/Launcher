@@ -34,7 +34,8 @@ fn extract_zip(archive: &Path, dest: &Path) -> Result<(), String> {
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
         let Some(relative) = entry.enclosed_name() else {
-            return Err(format!("unsafe path in archive: {}", entry.name()));
+            let name = entry.name().map(|n| n.into_owned()).unwrap_or_default();
+            return Err(format!("unsafe path in archive: {name}"));
         };
         let Some(out) = safe_join(dest, &relative) else {
             continue;
