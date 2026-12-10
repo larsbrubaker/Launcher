@@ -1,15 +1,11 @@
-//! The launcher's icon: the Font Awesome rocket in white on a black rounded square, the
-//! same ink as the primary buttons. Drawn by agg-gui's software renderer, so the window
-//! icon (set at start-up) and the exe's `.ico` (written by `examples/make_icon.rs`) are
-//! the same picture.
+//! The launcher's icon: an ivory app grid with a coral launch arrow in its fourth
+//! position, on a petrol rounded square. Original vector paths, drawn by agg-gui's
+//! software renderer, keep the window icon and the exe's `.ico` (written by
+//! `examples/make_icon.rs`) the same picture. Small tiles snap to whole pixels.
 
 use std::sync::Arc;
 
-use agg_gui::fonts::FONT_AWESOME_4_7;
-use agg_gui::text::Font;
 use agg_gui::{Color, Framebuffer, GfxCtx};
-
-use crate::fonts::fa;
 
 /// Side of the window icon, in pixels.
 pub const WINDOW_SIZE: u32 = 64;
@@ -19,28 +15,45 @@ pub const ICO_SIZES: [u32; 6] = [16, 24, 32, 48, 64, 256];
 /// The icon as `size` x `size` RGBA8, rows top to bottom, straight (not premultiplied)
 /// alpha.
 pub fn rgba(size: u32) -> Vec<u8> {
-    let font = Arc::new(Font::from_slice(FONT_AWESOME_4_7).expect("bundled Font Awesome"));
     let mut fb = Framebuffer::new(size, size);
     {
         let mut ctx = GfxCtx::new(&mut fb);
         let s = size as f64;
         let inset = (s * 0.02).max(0.0);
         let side = s - 2.0 * inset;
-        ctx.set_fill_color(crate::ui::kit::ink());
+        ctx.set_fill_color(Color::from_rgb8(22, 60, 72));
         ctx.begin_path();
         ctx.rounded_rect(inset, inset, side, side, side * 0.225);
         ctx.fill();
 
-        ctx.set_fill_color(Color::white());
-        ctx.set_font(Arc::clone(&font));
-        ctx.set_font_size(s * 0.58);
-        let glyph = fa::ROCKET.to_string();
-        if let Some(m) = ctx.measure_text(&glyph) {
-            // The rocket points up-right; shift it to look centred.
-            let x = (s - m.width) / 2.0 + s * 0.025;
-            let y = (s - (m.ascent - m.descent)) / 2.0 + s * 0.035;
-            ctx.fill_text(&glyph, x, y);
+        // Work on a 64-unit, Y-up grid. At small sizes, align the app tiles to
+        // pixel boundaries so their narrow gutters stay crisp and open.
+        let unit = s / 64.0;
+        let tile_coord = |v: f64| {
+            let px = v * unit;
+            if size <= 32 { px.round() } else { px }
+        };
+        let tile = tile_coord(16.0);
+        ctx.set_fill_color(Color::from_rgb8(245, 244, 232));
+        for (x, y) in [(12.0, 12.0), (34.0, 12.0), (12.0, 34.0)] {
+            ctx.begin_path();
+            ctx.rounded_rect(tile_coord(x), tile_coord(y), tile, tile, tile * 0.20);
+            ctx.fill();
         }
+
+        // The fourth app departs northeast: one solid, broad arrow, with no
+        // fine strokes or interior details to disappear at 16 px.
+        ctx.set_fill_color(Color::from_rgb8(255, 163, 120));
+        ctx.begin_path();
+        ctx.move_to(36.0 * unit, 52.0 * unit);
+        for (x, y) in [
+            (52.0, 52.0), (52.0, 36.0), (46.0, 36.0), (46.0, 42.0),
+            (36.0, 32.0), (32.0, 36.0), (42.0, 46.0), (36.0, 46.0),
+        ] {
+            ctx.line_to(x * unit, y * unit);
+        }
+        ctx.close_path();
+        ctx.fill();
     }
     unpremultiply(fb.pixels_flipped())
 }
@@ -103,16 +116,16 @@ mod tests {
     }
 
     #[test]
-    fn icon_is_opaque_inside_with_a_white_glyph() {
+    fn icon_is_opaque_inside_with_light_tiles() {
         let size = 64;
         let px = rgba(size);
         assert_eq!(px.len(), (size * size * 4) as usize);
         let at = |x: u32, y: u32| &px[((y * size + x) * 4) as usize..][..4];
         // A corner is outside the rounded square.
         assert_eq!(at(0, 0)[3], 0);
-        // Near the edge, mid-height, is the black square.
+        // Near the edge, mid-height, is the petrol square.
         assert_eq!(at(4, size / 2)[3], 255);
-        // Some pixel is the white rocket.
+        // Some pixel is an ivory app tile.
         assert!(px
             .as_chunks::<4>()
             .0
