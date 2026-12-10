@@ -40,6 +40,12 @@ dirs = "7"
 # Open web demos, GitHub pages and folders.
 opener = { version = "0.9", features = ["reveal"] }
 
+# macOS ignores the winit window icon; set the Dock icon through AppKit instead.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSImage", "NSResponder"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData"] }
+
 # Inside the rust-apps superproject, rust-apps/.cargo/config.toml patches agg-gui and its family
 # to the local checkouts; a standalone clone builds against crates.io.
 
