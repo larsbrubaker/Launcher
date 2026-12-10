@@ -7,6 +7,7 @@
 //! - [`github`] — latest releases and last pushes from the GitHub API (cached).
 //! - [`install`] — release downloads, from-source builds, launching.
 //! - [`store`] — the data folder and the saved settings.
+//! - [`self_update`] — the launcher updating itself from its own latest release.
 //! - [`state`] — `LauncherState`, the UI's model and actions.
 //! - [`ui`] — the widget tree (agg-gui).
 
@@ -16,6 +17,7 @@ pub mod github;
 pub mod icon;
 pub mod install;
 pub mod platform;
+pub mod self_update;
 pub mod state;
 pub mod store;
 pub mod ui;

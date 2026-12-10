@@ -10,7 +10,7 @@
 use std::path::PathBuf;
 
 use agg_gui::App;
-use agg_gui_shell::{Frame, ShellConfig, ShellError, ShellHost};
+use agg_gui_shell::{Frame, ShellConfig, ShellControl, ShellError, ShellHost};
 use launcher::store::Paths;
 use launcher::{build_app, install_theme_and_fonts, LauncherState, APP_TITLE};
 
@@ -87,6 +87,14 @@ impl ShellHost for Host {
             set_dock_icon();
         }
         self.state.pump();
+    }
+
+    /// Close once a self-update has started the installer or the new launcher, so this
+    /// program's files are not in use while they are replaced.
+    fn on_idle(&mut self, _app: &mut App, control: &mut ShellControl<'_>) {
+        if self.state.self_update().should_exit() {
+            control.request_exit();
+        }
     }
 
     fn on_exit(&mut self, _app: &mut App) {

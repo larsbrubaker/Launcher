@@ -15,6 +15,7 @@ use crate::fonts::Fonts;
 use crate::github::{self, Cache, RepoInfo};
 use crate::install::{self, Job, JobStatus, Method};
 use crate::platform::Os;
+use crate::self_update::{self, SelfUpdate};
 use crate::store::{self, InstallSource, Installed, Paths, Settings, SortMode};
 
 /// What a finished background refresh brings back.
@@ -53,6 +54,7 @@ struct Inner {
     show_hidden: Cell<bool>,
     expanded: RefCell<Option<String>>,
     generation: Cell<u64>,
+    self_update: SelfUpdate,
 }
 
 #[derive(Clone)]
@@ -65,6 +67,12 @@ impl LauncherState {
         let settings = Settings::load(&paths);
         let cache = github::Cache::load(&paths);
         let stale = cache.is_stale();
+        let self_update = SelfUpdate::new(online && self_update::allowed());
+        let launcher_release = cache
+            .repos
+            .get(self_update::REPO)
+            .map(|i| i.release.clone());
+        self_update.set_release(launcher_release.clone().flatten().as_ref());
         let state = LauncherState(Rc::new(Inner {
             paths,
             fonts,
@@ -81,8 +89,11 @@ impl LauncherState {
             show_hidden: Cell::new(false),
             expanded: RefCell::new(None),
             generation: Cell::new(1),
+            self_update,
         }));
-        if online && (stale || state.has_source_installs()) {
+        // A cache written before the launcher checked its own release lacks it: refresh.
+        let check_self = state.0.self_update.enabled() && launcher_release.is_none();
+        if online && (stale || check_self || state.has_source_installs()) {
             state.refresh();
         }
         state
@@ -139,6 +150,7 @@ impl LauncherState {
             .filter(|(_, i)| i.source == InstallSource::Source)
             .filter_map(|(id, _)| catalog::find(id).map(|e| (id.clone(), e.repo.to_string())))
             .collect();
+        let check_self = self.0.self_update.enabled();
         std::thread::spawn(move || {
             let agent = github::agent();
             let mut cache = Cache {
@@ -177,6 +189,11 @@ impl LauncherState {
                     }
                 }
                 cache.repos.insert(entry.repo.to_string(), info);
+            }
+            if check_self && errors.is_empty() {
+                if let Err(e) = self_update::fetch_into(&agent, &listed, &mut cache) {
+                    errors.push(e);
+                }
             }
             let mut heads = HashMap::new();
             for (id, repo) in source_installs {
@@ -224,6 +241,10 @@ impl LauncherState {
                 }
                 *cache = merged;
                 let _ = cache.save(&self.0.paths);
+                let launcher = cache.repos.get(self_update::REPO);
+                self.0
+                    .self_update
+                    .set_release(launcher.and_then(|i| i.release.as_ref()));
             }
             self.0.heads.borrow_mut().extend(result.heads);
             match result.errors.first() {
@@ -232,6 +253,8 @@ impl LauncherState {
             }
             any = true;
         }
+
+        any |= self.0.self_update.pump();
 
         let done: Vec<(String, Result<Installed, String>)> = self
             .0
@@ -635,6 +658,28 @@ impl LauncherState {
         if let Err(e) = opener::open_browser(url) {
             self.set_notice(format!("Could not open {url}: {e}"));
         }
+    }
+
+    pub fn self_update(&self) -> &SelfUpdate {
+        &self.0.self_update
+    }
+
+    /// Update the launcher itself. Not while apps install: the launcher closes when it hands
+    /// over, which would stop them.
+    pub fn update_launcher(&self) {
+        if self.0.jobs.borrow().is_empty() {
+            self.0.self_update.start(self.0.paths.downloads_dir());
+        } else {
+            self.0
+                .self_update
+                .fail("Finish or cancel the running installs first".to_string());
+        }
+        self.changed();
+    }
+
+    pub fn dismiss_launcher_update(&self) {
+        self.0.self_update.dismiss();
+        self.changed();
     }
 
     /// Stop every install (window closing).

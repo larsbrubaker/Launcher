@@ -15,6 +15,10 @@ launcher. Built on [agg-gui](https://github.com/larsbrubaker/agg-gui), like the 
   side, runs `cargo build --release`, and installs the program. Needs git and Rust.
 - **Update** appears when a newer release is published, or new commits land for an app built
   from source. **Update N apps** in the toolbar updates them all.
+- **The launcher updates itself**: a release build shows a banner when a newer launcher is
+  published. On Windows it downloads and starts the setup, then closes; on macOS and Linux it
+  swaps the new version in beside the running one and restarts (or opens the release page
+  when that folder is not writable).
 - Web-only apps and the libraries open their live demos in the browser.
 - **…** on a card: show the install folder, uninstall, rebuild from source, clear the build
   cache, hide the card.

@@ -1,9 +1,10 @@
-//! The widget tree: a header, the toolbar (Apps / Libraries, refresh, hidden apps, update
+//! The widget tree: a banner offering a newer launcher, a header, the toolbar (Apps / Libraries, refresh, hidden apps, update
 //! all, sort, search, grid / list), the scrolling card grid, and a status line.
 //!
 //! Parts that depend on state sit inside `Rebuilder`s keyed on what they show; the search
 //! field and the scroll view stay put so typing and scrolling are never interrupted.
 
+pub mod banner;
 pub mod card;
 pub mod grid;
 pub mod kit;
@@ -35,6 +36,7 @@ pub fn build_root(state: &LauncherState) -> Box<dyn Widget> {
             .with_background(kit::paper(&v))
             .with_h_anchor(HAnchor::STRETCH)
             .with_v_anchor(VAnchor::STRETCH)
+            .add(banner::banner(state))
             .add(header(state))
             .add(toolbar(state))
             .add_flex(cards(state), 1.0)
