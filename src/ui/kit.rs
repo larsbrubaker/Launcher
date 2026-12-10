@@ -86,7 +86,14 @@ pub fn accent_color(rgb: (u8, u8, u8)) -> Color {
 }
 
 /// Draw `text` with its left edge at `x`, glyphs centred on `cy`; returns the width.
-pub fn text_left(ctx: &mut dyn DrawCtx, font: &Arc<Font>, size: f64, text: &str, x: f64, cy: f64) -> f64 {
+pub fn text_left(
+    ctx: &mut dyn DrawCtx,
+    font: &Arc<Font>,
+    size: f64,
+    text: &str,
+    x: f64,
+    cy: f64,
+) -> f64 {
     ctx.set_font(Arc::clone(font));
     ctx.set_font_size(size);
     match ctx.measure_text(text) {
@@ -99,7 +106,14 @@ pub fn text_left(ctx: &mut dyn DrawCtx, font: &Arc<Font>, size: f64, text: &str,
 }
 
 /// Draw `text` centred on (`cx`, `cy`).
-pub fn text_centered(ctx: &mut dyn DrawCtx, font: &Arc<Font>, size: f64, text: &str, cx: f64, cy: f64) {
+pub fn text_centered(
+    ctx: &mut dyn DrawCtx,
+    font: &Arc<Font>,
+    size: f64,
+    text: &str,
+    cx: f64,
+    cy: f64,
+) {
     ctx.set_font(Arc::clone(font));
     ctx.set_font_size(size);
     if let Some(m) = ctx.measure_text(text) {
@@ -179,9 +193,11 @@ pub fn primary_button(label: &str, font: &Arc<Font>) -> Button {
         .with_min_size(Size::new(0.0, BUTTON_H))
 }
 
-/// Square icon-only outlined button.
-pub fn icon_button(icon: char, font: &Arc<Font>) -> Button {
+/// Square icon-only outlined button. An icon alone does not say what it does, so the tooltip
+/// is required.
+pub fn icon_button(icon: char, tooltip: &str, font: &Arc<Font>) -> Button {
     Button::new(icon.to_string(), Arc::clone(font))
+        .with_tooltip(tooltip)
         .with_font_size(13.0)
         .with_theme(ButtonTheme {
             border_radius: 0.0,
@@ -282,7 +298,10 @@ pub fn pretty_date(iso: &str) -> Option<String> {
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ];
-    Some(format!("{} {day}, {year}", MONTHS.get(month.checked_sub(1)?)?))
+    Some(format!(
+        "{} {day}, {year}",
+        MONTHS.get(month.checked_sub(1)?)?
+    ))
 }
 
 #[cfg(test)]

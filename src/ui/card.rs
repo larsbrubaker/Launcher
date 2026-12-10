@@ -9,7 +9,9 @@
 use std::sync::Arc;
 
 use agg_gui::widgets::{FlexColumn, FlexRow, Label, Rebuilder, Spacer};
-use agg_gui::{Color, DrawCtx, Event, EventResult, HAnchor, Insets, Rect, Size, VAnchor, Widget, WidgetBase};
+use agg_gui::{
+    Color, DrawCtx, Event, EventResult, HAnchor, Insets, Rect, Size, VAnchor, Widget, WidgetBase,
+};
 
 use crate::catalog::{AppEntry, Delivery};
 use crate::fonts::fa;
@@ -102,7 +104,11 @@ fn build_card(state: &LauncherState, entry: &'static AppEntry) -> Box<dyn Widget
 
 // ---------------------------------------------------------------------- top strip
 
-fn version_strip(state: &LauncherState, entry: &'static AppEntry, status: &CardStatus) -> Box<dyn Widget> {
+fn version_strip(
+    state: &LauncherState,
+    entry: &'static AppEntry,
+    status: &CardStatus,
+) -> Box<dyn Widget> {
     let font = Arc::clone(&state.fonts().ui);
     let latest = state
         .repo_info(entry)
@@ -169,8 +175,10 @@ fn app_icon(entry: &'static AppEntry, font: &Arc<agg_gui::text::Font>) -> Box<dy
     let font = Arc::clone(font);
     let size = 56.0;
     Box::new(
-        Painted::new(Size::new(size, size), move |ctx, w, _h| paint_icon(ctx, &font, entry, 0.0, 0.0, w))
-            .with_v_anchor(VAnchor::CENTER),
+        Painted::new(Size::new(size, size), move |ctx, w, _h| {
+            paint_icon(ctx, &font, entry, 0.0, 0.0, w)
+        })
+        .with_v_anchor(VAnchor::CENTER),
     )
 }
 
@@ -219,7 +227,14 @@ pub(crate) fn paint_tile(
     ctx.rect(x, y + size * 0.5, size, r);
     ctx.fill();
     ctx.set_fill_color(Color::white());
-    text_centered(ctx, font, size * glyph, &entry.icon.to_string(), x + size / 2.0, y + size / 2.0);
+    text_centered(
+        ctx,
+        font,
+        size * glyph,
+        &entry.icon.to_string(),
+        x + size / 2.0,
+        y + size / 2.0,
+    );
 }
 
 /// The two-tone name over the tagline.
@@ -230,7 +245,11 @@ fn name_block(entry: &'static AppEntry, font: &Arc<agg_gui::text::Font>) -> Box<
     let wordmark = Painted::new(Size::new(0.0, 30.0), move |ctx, w, h| {
         let size = 23.0;
         let full = kit::measure(&wordmark_font, size, entry.name);
-        let size = if full > w && full > 0.0 { size * w / full } else { size };
+        let size = if full > w && full > 0.0 {
+            size * w / full
+        } else {
+            size
+        };
         ctx.set_fill_color(ctx.visuals().text_color);
         let first_w = text_left(ctx, &wordmark_font, size, first, 0.0, h / 2.0);
         ctx.set_fill_color(accent);
@@ -253,7 +272,11 @@ fn name_block(entry: &'static AppEntry, font: &Arc<agg_gui::text::Font>) -> Box<
 
 // ---------------------------------------------------------------------- badge
 
-pub(crate) fn badge_text(state: &LauncherState, entry: &AppEntry, status: &CardStatus) -> Option<String> {
+pub(crate) fn badge_text(
+    state: &LauncherState,
+    entry: &AppEntry,
+    status: &CardStatus,
+) -> Option<String> {
     Some(match status {
         CardStatus::Installed { update: Some(_) } => "Update available".to_string(),
         CardStatus::Installed { .. } if state.is_running(entry.id) => "Running".to_string(),
@@ -276,8 +299,10 @@ fn badge_widget(text: String, font: &Arc<agg_gui::text::Font>) -> Box<dyn Widget
     let badge = Badge::new(&text);
     let width = badge.width(&font);
     Box::new(
-        Painted::new(Size::new(width, BADGE_H), move |ctx, w, _h| badge.paint(ctx, &font, 0.0, 0.0, w))
-            .with_margin(Insets::from_sides(PAD, PAD, 14.0, 0.0)),
+        Painted::new(Size::new(width, BADGE_H), move |ctx, w, _h| {
+            badge.paint(ctx, &font, 0.0, 0.0, w)
+        })
+        .with_margin(Insets::from_sides(PAD, PAD, 14.0, 0.0)),
     )
 }
 
@@ -303,7 +328,14 @@ impl Badge {
     }
 
     /// Paint with the lower-left corner at (`x`, `y`), at most `max_w` wide.
-    pub(crate) fn paint(&self, ctx: &mut dyn DrawCtx, font: &Arc<agg_gui::text::Font>, x: f64, y: f64, max_w: f64) {
+    pub(crate) fn paint(
+        &self,
+        ctx: &mut dyn DrawCtx,
+        font: &Arc<agg_gui::text::Font>,
+        x: f64,
+        y: f64,
+        max_w: f64,
+    ) {
         let v = ctx.visuals();
         let w = self.width(font).min(max_w);
         let h = BADGE_H;
@@ -329,7 +361,11 @@ impl Badge {
 
 // ---------------------------------------------------------------------- actions
 
-fn action_row(state: &LauncherState, entry: &'static AppEntry, status: &CardStatus) -> Box<dyn Widget> {
+fn action_row(
+    state: &LauncherState,
+    entry: &'static AppEntry,
+    status: &CardStatus,
+) -> Box<dyn Widget> {
     let font = Arc::clone(&state.fonts().ui);
     let mut row = FlexRow::new()
         .with_gap(8.0)
@@ -355,9 +391,9 @@ fn action_row(state: &LauncherState, entry: &'static AppEntry, status: &CardStat
             );
         }
         CardStatus::Working(_) => {
-            row = row
-                .add_flex(progress_line(state, entry), 1.0)
-                .add(Box::new(outline_button("Cancel", &font).on_click(on(LauncherState::cancel))));
+            row = row.add_flex(progress_line(state, entry), 1.0).add(Box::new(
+                outline_button("Cancel", &font).on_click(on(LauncherState::cancel)),
+            ));
         }
         CardStatus::Installed { update } => {
             let version = state.installed(id).map(|i| i.version).unwrap_or_default();
@@ -374,7 +410,10 @@ fn action_row(state: &LauncherState, entry: &'static AppEntry, status: &CardStat
                             1.0,
                         )
                         .add_flex(
-                            Box::new(primary_button("Update", &font).on_click(move || s.install(id, method))),
+                            Box::new(
+                                primary_button("Update", &font)
+                                    .on_click(move || s.install(id, method)),
+                            ),
                             1.0,
                         );
                 }
@@ -414,16 +453,22 @@ fn action_row(state: &LauncherState, entry: &'static AppEntry, status: &CardStat
     }
     if let (Some(url), Delivery::Native(_)) = (entry.demo_url, &entry.delivery) {
         let s = state.clone();
-        row = row.add(Box::new(icon_button(fa::GLOBE, &font).on_click(move || s.open_url(url))));
+        row = row.add(Box::new(
+            icon_button(fa::GLOBE, "Open the web demo", &font).on_click(move || s.open_url(url)),
+        ));
     }
     row = row.add(Box::new(
-        icon_button(fa::ELLIPSIS, &font).on_click(on(LauncherState::toggle_expanded)),
+        icon_button(fa::ELLIPSIS, "More", &font).on_click(on(LauncherState::toggle_expanded)),
     ));
     Box::new(row)
 }
 
 /// Secondary actions shown under the card body after "…".
-pub(crate) fn more_row(state: &LauncherState, entry: &'static AppEntry, left: f64) -> Box<dyn Widget> {
+pub(crate) fn more_row(
+    state: &LauncherState,
+    entry: &'static AppEntry,
+    left: f64,
+) -> Box<dyn Widget> {
     let font = Arc::clone(&state.fonts().ui);
     let id = entry.id;
     let mut row = FlexRow::new()
@@ -453,7 +498,10 @@ pub(crate) fn more_row(state: &LauncherState, entry: &'static AppEntry, left: f6
     }
     if state.has_build_cache(entry) {
         let s = state.clone();
-        row = row.add(small("Clear build cache", Box::new(move || s.clear_build_cache(id))));
+        row = row.add(small(
+            "Clear build cache",
+            Box::new(move || s.clear_build_cache(id)),
+        ));
     }
     let hidden = state.is_hidden(id);
     let s = state.clone();
@@ -483,12 +531,20 @@ pub(crate) fn progress_line(state: &LauncherState, entry: &'static AppEntry) -> 
             let bar_h = 4.0;
             fill_rect(ctx, Rect::new(0.0, 4.0, w, bar_h), kit::rule(&v));
             match status.fraction {
-                Some(f) => fill_rect(ctx, Rect::new(0.0, 4.0, w * f.clamp(0.0, 1.0), bar_h), accent),
+                Some(f) => fill_rect(
+                    ctx,
+                    Rect::new(0.0, 4.0, w * f.clamp(0.0, 1.0), bar_h),
+                    accent,
+                ),
                 None => {
                     // Indeterminate: a block sliding back and forth.
                     let t = started.elapsed().as_secs_f64();
                     let phase = (t * 0.8).fract();
-                    let pos = if phase < 0.5 { phase * 2.0 } else { 2.0 - phase * 2.0 };
+                    let pos = if phase < 0.5 {
+                        phase * 2.0
+                    } else {
+                        2.0 - phase * 2.0
+                    };
                     let block = w * 0.25;
                     fill_rect(ctx, Rect::new((w - block) * pos, 4.0, block, bar_h), accent);
                 }

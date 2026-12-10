@@ -313,7 +313,7 @@ fn action_cell(
             row = row
                 .add_flex(card::progress_line(state, entry), 1.0)
                 .add(Box::new(
-                    icon_button(fa::TIMES, &font).on_click(on(LauncherState::cancel)),
+                    icon_button(fa::TIMES, "Cancel", &font).on_click(on(LauncherState::cancel)),
                 ));
         }
         CardStatus::Installed {
@@ -387,16 +387,26 @@ fn icon_cells(
     let globe: Box<dyn Widget> = match (entry.demo_url, &entry.delivery) {
         (Some(url), Delivery::Native(_)) => {
             let s = state.clone();
-            Box::new(icon_button(fa::GLOBE, font).on_click(move || s.open_url(url)))
+            Box::new(
+                icon_button(fa::GLOBE, "Open the web demo", font).on_click(move || s.open_url(url)),
+            )
         }
         _ => blank(),
     };
     let hidden = state.is_hidden(id);
     let s = state.clone();
-    let hide = icon_button(if hidden { fa::EYE } else { fa::EYE_SLASH }, font)
-        .on_click(move || s.set_hidden(id, !hidden));
+    let hide = icon_button(
+        if hidden { fa::EYE } else { fa::EYE_SLASH },
+        if hidden {
+            "Show this app"
+        } else {
+            "Hide this app"
+        },
+        font,
+    )
+    .on_click(move || s.set_hidden(id, !hidden));
     let s = state.clone();
-    let more = icon_button(fa::ELLIPSIS, font).on_click(move || s.toggle_expanded(id));
+    let more = icon_button(fa::ELLIPSIS, "More", font).on_click(move || s.toggle_expanded(id));
     Box::new(
         FlexRow::new()
             .with_gap(ICON_GAP)

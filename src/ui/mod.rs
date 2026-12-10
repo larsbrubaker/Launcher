@@ -50,7 +50,14 @@ fn header(state: &LauncherState) -> Box<dyn Widget> {
             ctx.set_fill_color(v.text_color);
             let mid = h / 2.0;
             let icon_w = text_left(ctx, &font, 20.0, &fa::ROCKET.to_string(), SIDE, mid);
-            let word_w = text_left(ctx, &font, 21.0, &caps("Rust Apps"), SIDE + icon_w + 10.0, mid);
+            let word_w = text_left(
+                ctx,
+                &font,
+                21.0,
+                &caps("Rust Apps"),
+                SIDE + icon_w + 10.0,
+                mid,
+            );
             let divider_x = SIDE + icon_w + 10.0 + word_w + 22.0;
             line(ctx, divider_x, 0.0, divider_x, h, kit::rule(&v));
             ctx.set_fill_color(v.text_dim);
@@ -72,7 +79,8 @@ fn toolbar(state: &LauncherState) -> Box<dyn Widget> {
             move || {
                 let font = Arc::clone(&s.fonts().ui);
                 let mut row = FlexRow::new().with_gap(0.0).with_fit_width(true);
-                for (section, label) in [(Section::Apps, "Apps"), (Section::Libraries, "Libraries")] {
+                for (section, label) in [(Section::Apps, "Apps"), (Section::Libraries, "Libraries")]
+                {
                     let st = s.clone();
                     let button = if s.section() == section {
                         primary_button(label, &font)
@@ -88,14 +96,18 @@ fn toolbar(state: &LauncherState) -> Box<dyn Widget> {
 
     let refresh = {
         let s = state.clone();
-        icon_button(fa::REFRESH, &font).on_click(move || s.refresh())
+        icon_button(fa::REFRESH, "Check for updates", &font).on_click(move || s.refresh())
     };
 
     let hidden = {
         let s = state.clone();
         let v = state.clone();
         Rebuilder::new(
-            move || (v.hidden_count() as u64) << 2 | (v.show_hidden() as u64) << 1 | (v.section() == Section::Apps) as u64,
+            move || {
+                (v.hidden_count() as u64) << 2
+                    | (v.show_hidden() as u64) << 1
+                    | (v.section() == Section::Apps) as u64
+            },
             move || {
                 let font = Arc::clone(&s.fonts().ui);
                 let count = s.hidden_count();
@@ -129,7 +141,11 @@ fn toolbar(state: &LauncherState) -> Box<dyn Widget> {
                     return nothing();
                 }
                 let font = Arc::clone(&s.fonts().ui);
-                let label = if n == 1 { "Update 1 app".to_string() } else { format!("Update {n} apps") };
+                let label = if n == 1 {
+                    "Update 1 app".to_string()
+                } else {
+                    format!("Update {n} apps")
+                };
                 let st = s.clone();
                 Box::new(primary_button(&label, &font).on_click(move || st.update_all()))
             },
@@ -139,7 +155,10 @@ fn toolbar(state: &LauncherState) -> Box<dyn Widget> {
     let sort = {
         let s = state.clone();
         let labels: Vec<&str> = SortMode::ALL.iter().map(|m| m.label()).collect();
-        let selected = SortMode::ALL.iter().position(|m| *m == state.sort()).unwrap_or(0);
+        let selected = SortMode::ALL
+            .iter()
+            .position(|m| *m == state.sort())
+            .unwrap_or(0);
         ComboBox::new(labels, selected, Arc::clone(&font))
             .with_font_size(13.0)
             .with_min_size(Size::new(170.0, BUTTON_H))
@@ -169,21 +188,29 @@ fn toolbar(state: &LauncherState) -> Box<dyn Widget> {
                 let list = s.list_view();
                 let (sg, sl) = (s.clone(), s.clone());
                 let grid_button = if list {
-                    icon_button(fa::TH_LARGE, &font)
+                    icon_button(fa::TH_LARGE, "Grid view", &font)
                 } else {
-                    primary_button(&fa::TH_LARGE.to_string(), &font).with_min_size(Size::new(BUTTON_H + 2.0, BUTTON_H))
+                    primary_button(&fa::TH_LARGE.to_string(), &font)
+                        .with_tooltip("Grid view")
+                        .with_min_size(Size::new(BUTTON_H + 2.0, BUTTON_H))
                 };
                 let list_button = if list {
-                    primary_button(&fa::LIST.to_string(), &font).with_min_size(Size::new(BUTTON_H + 2.0, BUTTON_H))
+                    primary_button(&fa::LIST.to_string(), &font)
+                        .with_tooltip("List view")
+                        .with_min_size(Size::new(BUTTON_H + 2.0, BUTTON_H))
                 } else {
-                    icon_button(fa::LIST, &font)
+                    icon_button(fa::LIST, "List view", &font)
                 };
                 Box::new(
                     FlexRow::new()
                         .with_gap(0.0)
                         .with_fit_width(true)
-                        .add(Box::new(grid_button.on_click(move || sg.set_list_view(false))))
-                        .add(Box::new(list_button.on_click(move || sl.set_list_view(true)))),
+                        .add(Box::new(
+                            grid_button.on_click(move || sg.set_list_view(false)),
+                        ))
+                        .add(Box::new(
+                            list_button.on_click(move || sl.set_list_view(true)),
+                        )),
                 )
             },
         )
@@ -204,7 +231,10 @@ fn toolbar(state: &LauncherState) -> Box<dyn Widget> {
             .add(Box::new(tabs))
             .add(Box::new(refresh))
             .add(Box::new(hidden))
-            .add_flex(Box::new(Painted::new(Size::new(0.0, 0.0), |_, _, _| {}).stretch()), 1.0)
+            .add_flex(
+                Box::new(Painted::new(Size::new(0.0, 0.0), |_, _, _| {}).stretch()),
+                1.0,
+            )
             .add(Box::new(update_all))
             .add(Box::new(sort_label))
             .add(Box::new(sort))
