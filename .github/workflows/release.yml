@@ -1,0 +1,32 @@
+# Release builds of the Rust Apps Launcher, through the rust-apps family's shared release workflow
+# in NativeInstaller: a Linux tar.gz, a Windows zip and setup exe, and a macOS universal zip.
+#
+# A tag `v*` (matching the package version) builds everything and publishes a GitHub Release.
+# A manual run (workflow_dispatch) only builds the packages and keeps them as workflow artifacts.
+#
+# No siblings: cloned on its own, the launcher builds against agg-gui and ni-payload from
+# crates.io. The name has no spaces because GitHub turns spaces in release file names into dots.
+#
+# The uninstall GUID identifies the launcher's install on every PC: it must never change.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: larsbrubaker/NativeInstaller/.github/workflows/rust-app-release.yml@main
+    with:
+      name: RustAppsLauncher
+      id: rust-apps-launcher
+      package: rust-apps-launcher
+      bin: rust-apps-launcher
+      ico: assets/icon/launcher.ico
+      png: assets/icon/launcher-512.png
+      uninstall-guid: "{1D443917-35A6-4E8D-9B11-6663DDE9D761}"
+      macos-category: public.app-category.developer-tools

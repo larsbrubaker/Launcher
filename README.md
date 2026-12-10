@@ -32,6 +32,19 @@ on Linux): `apps/` (installed copies), `src/` (source checkouts and their build 
 GitHub data is cached for 15 minutes. Unauthenticated API use is limited to 60 calls an hour;
 set `GITHUB_TOKEN` to lift that.
 
+## Download
+
+[The latest release](https://github.com/larsbrubaker/Launcher/releases/latest) has:
+
+- **Windows:** `rust-apps-launcher-<version>-windows-x86_64-setup.exe`, which installs it with
+  Start menu and desktop shortcuts, or the `.zip` to run it from any folder.
+- **macOS:** `RustAppsLauncher-<version>-macos-universal.zip`. The app is not notarized, so open
+  it the first time with right-click → Open.
+- **Linux:** `rust-apps-launcher-<version>-linux-x86_64.tar.gz`.
+
+`.github/workflows/release.yml` builds them, through NativeInstaller's shared release workflow,
+when a `v<version>` tag matching `Cargo.toml` is pushed.
+
 ## Build and run
 
 Inside the rust-apps superproject, `rust-apps/.cargo/config.toml` builds it against the local
