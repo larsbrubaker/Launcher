@@ -183,13 +183,32 @@ pub(crate) fn paint_icon(
     y: f64,
     size: f64,
 ) {
-    let color = accent_color(entry.accent);
-    let lighter = color.lerp(Color::white(), 0.18);
     let r = (size * 0.18).round();
     ctx.set_fill_color(Color::rgba(0.0, 0.0, 0.0, 0.10));
     ctx.begin_path();
     ctx.rounded_rect(x + 1.0, y - 2.0, size - 2.0, size - 1.0, r);
     ctx.fill();
+    paint_tile(ctx, font, entry, x, y, size, TILE_GLYPH);
+}
+
+/// Glyph height over tile side, as the cards draw it.
+pub(crate) const TILE_GLYPH: f64 = 0.46;
+
+/// The tile without its drop shadow: the accent square, lighter in its top half, with the
+/// entry's glyph in white at `glyph` x `size`. Also the source of each app's exported icon
+/// (`crate::icon::app_tile_rgba`).
+pub(crate) fn paint_tile(
+    ctx: &mut dyn DrawCtx,
+    font: &Arc<agg_gui::text::Font>,
+    entry: &AppEntry,
+    x: f64,
+    y: f64,
+    size: f64,
+    glyph: f64,
+) {
+    let color = accent_color(entry.accent);
+    let lighter = color.lerp(Color::white(), 0.18);
+    let r = (size * 0.18).round();
     ctx.set_fill_color(color);
     ctx.begin_path();
     ctx.rounded_rect(x, y, size, size, r);
@@ -200,7 +219,7 @@ pub(crate) fn paint_icon(
     ctx.rect(x, y + size * 0.5, size, r);
     ctx.fill();
     ctx.set_fill_color(Color::white());
-    text_centered(ctx, font, size * 0.46, &entry.icon.to_string(), x + size / 2.0, y + size / 2.0);
+    text_centered(ctx, font, size * glyph, &entry.icon.to_string(), x + size / 2.0, y + size / 2.0);
 }
 
 /// The two-tone name over the tagline.
