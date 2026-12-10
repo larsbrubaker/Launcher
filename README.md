@@ -38,8 +38,13 @@ set `GITHUB_TOKEN` to lift that.
 
 - **Windows:** `rust-apps-launcher-<version>-windows-x86_64-setup.exe`, which installs it with
   Start menu and desktop shortcuts, or the `.zip` to run it from any folder.
-- **macOS:** `RustAppsLauncher-<version>-macos-universal.zip`. The app is not notarized, so open
-  it the first time with right-click → Open.
+- **macOS** (Apple Silicon and Intel): `RustAppsLauncher-<version>-macos-universal.zip`. Unzip
+  it and move `RustAppsLauncher.app` to Applications. The app is not signed with an Apple
+  Developer ID, so the first time macOS refuses to open it. On macOS 15 and later, open
+  **System Settings ▸ Privacy & Security** and click **Open Anyway** next to the message about
+  RustAppsLauncher (on older macOS, right-click the app and choose **Open**), or run
+  `xattr -dr com.apple.quarantine /Applications/RustAppsLauncher.app`. Apps the launcher
+  installs need none of this: it downloads them itself, so macOS does not quarantine them.
 - **Linux:** `rust-apps-launcher-<version>-linux-x86_64.tar.gz`.
 
 `.github/workflows/release.yml` builds them, through NativeInstaller's shared release workflow,
