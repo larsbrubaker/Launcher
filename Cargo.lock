@@ -3230,7 +3230,7 @@ dependencies = [
 
 [[package]]
 name = "rust-apps-launcher"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agg-gui",
  "agg-gui-shell",
@@ -5443,3 +5443,7 @@ dependencies = [
 [[patch.unused]]
 name = "manifold-rust"
 version = "0.19.8"
+
+[[patch.unused]]
+name = "ni-installer"
+version = "0.1.0"

@@ -4,7 +4,7 @@
 # Native only: a launcher installs and starts desktop programs, which a browser page cannot.
 [package]
 name = "rust-apps-launcher"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 # wgpu (under agg-gui-shell) needs 1.87; agg-rust (a path dependency of agg-gui) needs 1.88.
 rust-version = "1.88"

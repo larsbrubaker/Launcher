@@ -4,6 +4,9 @@
 //! `LAUNCHER_SCREENSHOT=out.png` renders a few frames, saves one and exits (with
 //! `LAUNCHER_OFFLINE=1` it skips the GitHub refresh). `LAUNCHER_HOME` moves the data folder.
 
+// Release builds are a windowed program on Windows: no console window opens beside it.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 use std::path::PathBuf;
 
 use agg_gui::App;
