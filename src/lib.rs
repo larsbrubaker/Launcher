@@ -29,5 +29,17 @@ pub const APP_TITLE: &str = "Rust Apps Launcher";
 
 /// Build the whole app over `state`.
 pub fn build_app(state: &LauncherState) -> agg_gui::App {
-    agg_gui::App::new(ui::build_root(state))
+    build_app_with(state, Vec::new())
+}
+
+/// The app with `overlays` (such as the crash-report prompt) stacked above the launcher.
+pub fn build_app_with(
+    state: &LauncherState,
+    overlays: Vec<Box<dyn agg_gui::Widget>>,
+) -> agg_gui::App {
+    let mut stack = agg_gui::Stack::new().add(ui::build_root(state));
+    for overlay in overlays {
+        stack = stack.add(overlay);
+    }
+    agg_gui::App::new(Box::new(stack))
 }

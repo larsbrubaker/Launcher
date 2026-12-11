@@ -30,3 +30,7 @@ jobs:
       png: assets/icon/launcher-512.png
       uninstall-guid: "{1D443917-35A6-4E8D-9B11-6663DDE9D761}"
       macos-category: public.app-category.developer-tools
+    # The app's CrashReporter ingest key: compiled into the release build, and used to upload
+    # its symbols. Without it the release still builds, but never sends crash reports.
+    secrets:
+      CRASH_REPORTER_KEY: ${{ secrets.CRASH_REPORTER_KEY }}

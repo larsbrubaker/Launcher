@@ -39,6 +39,9 @@ ni-payload = "0.1"
 dirs = "7"
 # Open web demos, GitHub pages and folders.
 opener = { version = "0.9", features = ["reveal"] }
+# Panic reports to the MatterHackers CrashReporter, with the user's consent; the ingest key is
+# compiled in by the release workflow (CRASH_REPORTER_KEY), so other builds never send.
+crash-report = { version = "0.1", features = ["agg-gui"] }
 
 # macOS ignores the winit window icon; set the Dock icon through AppKit instead.
 [target.'cfg(target_os = "macos")'.dependencies]

@@ -8,13 +8,21 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use agg_gui::App;
 use agg_gui_shell::{Frame, ShellConfig, ShellControl, ShellError, ShellHost};
 use launcher::store::Paths;
-use launcher::{build_app, install_theme_and_fonts, LauncherState, APP_TITLE};
+use launcher::{build_app_with, install_theme_and_fonts, LauncherState, APP_TITLE};
 
 fn main() -> Result<(), ShellError> {
+    let paths = Paths::default_location();
+    // First, so a panic anywhere after this is saved for the next start.
+    let reporter = crash_report::install(crash_report::Config::new(
+        env!("CARGO_PKG_VERSION"),
+        option_env!("CRASH_REPORTER_KEY"),
+        paths.root.clone(),
+    ));
     let screenshot = std::env::var_os("LAUNCHER_SCREENSHOT").map(PathBuf::from);
     let online = std::env::var_os("LAUNCHER_OFFLINE").is_none();
     let mut config = ShellConfig::new(APP_TITLE)
@@ -35,8 +43,20 @@ fn main() -> Result<(), ShellError> {
     }
     agg_gui_shell::run(config, move |init| {
         let fonts = install_theme_and_fonts(init.device_scale()).map_err(ShellError::app)?;
-        let state = LauncherState::new(Paths::default_location(), fonts, online);
-        let app = build_app(&state);
+        // Reports a previous run left: send them, or ask once (the answer is remembered).
+        let mut overlays = Vec::new();
+        match reporter.next_step() {
+            crash_report::NextStep::Send => reporter.send_pending(),
+            crash_report::NextStep::Ask(count) => overlays.push(crash_report::prompt::sheet(
+                &reporter,
+                APP_TITLE,
+                count,
+                Arc::clone(&fonts.ui),
+            )),
+            crash_report::NextStep::Nothing => {}
+        }
+        let state = LauncherState::new(paths, fonts, online);
+        let app = build_app_with(&state, overlays);
         Ok((
             app,
             Host {
