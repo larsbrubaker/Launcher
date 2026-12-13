@@ -3326,6 +3326,7 @@ dependencies = [
  "opener",
  "serde",
  "serde_json",
+ "sha2",
  "tar",
  "ureq 3.6.0",
  "zip",

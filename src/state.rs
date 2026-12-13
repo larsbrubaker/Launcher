@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use crate::catalog::{self, AppEntry, Delivery, Section, CATALOG};
 use crate::fonts::Fonts;
 use crate::github::{self, Cache, RepoInfo};
+use crate::install::toolchain::{self, Setup};
 use crate::install::{self, Job, JobStatus, Method};
 use crate::platform::Os;
 use crate::self_update::{self, SelfUpdate};
@@ -46,6 +47,8 @@ struct Inner {
     heads: RefCell<HashMap<String, String>>,
     jobs: RefCell<HashMap<String, Job>>,
     errors: RefCell<HashMap<String, String>>,
+    /// Build tools a source install asked to set up, waiting for the user's yes, by app id.
+    pending_setup: RefCell<HashMap<String, Vec<Setup>>>,
     running: RefCell<HashMap<String, Child>>,
     refresh: RefCell<Option<Arc<Mutex<Option<RefreshResult>>>>>,
     notice: RefCell<Option<String>>,
@@ -81,6 +84,7 @@ impl LauncherState {
             heads: RefCell::new(HashMap::new()),
             jobs: RefCell::new(HashMap::new()),
             errors: RefCell::new(HashMap::new()),
+            pending_setup: RefCell::new(HashMap::new()),
             running: RefCell::new(HashMap::new()),
             refresh: RefCell::new(None),
             notice: RefCell::new(None),
@@ -319,6 +323,11 @@ impl LauncherState {
         self.0.errors.borrow().get(id).cloned()
     }
 
+    /// The build tools `id`'s source install would set up, while it waits for the user.
+    pub fn pending_setup(&self, id: &str) -> Option<Vec<Setup>> {
+        self.0.pending_setup.borrow().get(id).cloned()
+    }
+
     pub fn is_running(&self, id: &str) -> bool {
         self.0.running.borrow().contains_key(id)
     }
@@ -444,9 +453,18 @@ impl LauncherState {
         settings.hidden.hash(&mut h);
         (settings.sort as u8).hash(&mut h);
         settings.list_view.hash(&mut h);
-        // A list row grows when its "…" actions open.
+        // A list row grows when its "…" actions open, or while it asks to set up build tools.
         if settings.list_view {
             self.0.expanded.borrow().hash(&mut h);
+            let mut asking: Vec<(String, usize)> = self
+                .0
+                .pending_setup
+                .borrow()
+                .iter()
+                .map(|(id, steps)| (id.clone(), steps.len()))
+                .collect();
+            asking.sort();
+            asking.hash(&mut h);
         }
         settings.installed.keys().collect::<Vec<_>>().hash(&mut h);
         self.0.cache.borrow().fetched_at.hash(&mut h);
@@ -466,6 +484,7 @@ impl LauncherState {
         }
         self.installed(entry.id).map(|i| i.revision).hash(&mut h);
         self.error(entry.id).hash(&mut h);
+        self.pending_setup(entry.id).hash(&mut h);
         self.is_running(entry.id).hash(&mut h);
         self.is_expanded(entry.id).hash(&mut h);
         self.is_hidden(entry.id).hash(&mut h);
@@ -546,8 +565,44 @@ impl LauncherState {
         self.changed();
     }
 
-    /// Install or update `id` by `method`.
+    /// Install or update `id` by `method`. A source build on a machine without the tools it
+    /// needs asks first: the card shows what would be installed until the user answers
+    /// ([`confirm_setup`](Self::confirm_setup) or [`decline_setup`](Self::decline_setup)).
     pub fn install(&self, id: &str, method: Method) {
+        if method == Method::Source {
+            match toolchain::missing() {
+                Err(e) => {
+                    self.0.errors.borrow_mut().insert(id.to_string(), e);
+                    self.changed();
+                    return;
+                }
+                Ok(setup) if !setup.is_empty() => {
+                    self.0.errors.borrow_mut().remove(id);
+                    self.0.pending_setup.borrow_mut().insert(id.to_string(), setup);
+                    *self.0.expanded.borrow_mut() = None;
+                    self.changed();
+                    return;
+                }
+                Ok(_) => {}
+            }
+        }
+        self.start_job(id, method, Vec::new());
+    }
+
+    /// The user agreed to set up the build tools: install them, then build `id`.
+    pub fn confirm_setup(&self, id: &str) {
+        let setup = self.0.pending_setup.borrow_mut().remove(id);
+        if let Some(setup) = setup {
+            self.start_job(id, Method::Source, setup);
+        }
+    }
+
+    pub fn decline_setup(&self, id: &str) {
+        self.0.pending_setup.borrow_mut().remove(id);
+        self.changed();
+    }
+
+    fn start_job(&self, id: &str, method: Method, setup: Vec<Setup>) {
         let Some(entry) = catalog::find(id) else {
             return;
         };
@@ -564,7 +619,7 @@ impl LauncherState {
         }
         self.0.errors.borrow_mut().remove(id);
         *self.0.expanded.borrow_mut() = None;
-        let job = install::start(&self.0.paths, entry, self.repo_info(entry), method);
+        let job = install::start(&self.0.paths, entry, self.repo_info(entry), method, setup);
         self.0.jobs.borrow_mut().insert(id.to_string(), job);
         self.changed();
     }

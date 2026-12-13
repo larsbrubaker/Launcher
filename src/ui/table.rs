@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use agg_gui::widgets::{FlexColumn, FlexRow, Rebuilder};
+use agg_gui::widgets::{FlexColumn, FlexRow, Rebuilder, Spacer};
 use agg_gui::{
     Color, DrawCtx, Event, EventResult, HAnchor, Insets, MouseButton, Rect, Size, VAnchor, Widget,
     WidgetBase,
@@ -28,6 +28,9 @@ pub const HEADER_H: f64 = 46.0;
 pub const ROW_H: f64 = 68.0;
 /// Extra height of a row whose "…" actions are open.
 pub const MORE_H: f64 = 44.0;
+/// The setup consent under a row: the lead-in and buttons, plus one line per tool.
+const SETUP_LEAD_H: f64 = 100.0;
+const SETUP_LINE_H: f64 = 17.0;
 
 const LEFT: f64 = 16.0;
 const RIGHT: f64 = 12.0;
@@ -53,11 +56,11 @@ fn column_x(width: f64) -> [f64; 3] {
 
 /// Height of the row for `entry`.
 pub fn row_height(state: &LauncherState, entry: &AppEntry) -> f64 {
-    if state.is_expanded(entry.id) {
-        ROW_H + MORE_H
-    } else {
-        ROW_H
-    }
+    let more = if state.is_expanded(entry.id) { MORE_H } else { 0.0 };
+    let setup = state
+        .pending_setup(entry.id)
+        .map_or(0.0, |steps| SETUP_LEAD_H + SETUP_LINE_H * steps.len() as f64);
+    ROW_H + more + setup
 }
 
 // ---------------------------------------------------------------------- header
@@ -166,6 +169,9 @@ fn build_row(state: &LauncherState, entry: &'static AppEntry) -> Box<dyn Widget>
         .with_gap(GAP)
         .with_h_anchor(HAnchor::STRETCH)
         .with_min_size(Size::new(0.0, ROW_H))
+        // Exactly a row tall: the column would otherwise give it the "…" actions' and the
+        // setup consent's height as well, pushing them out of the row.
+        .with_max_size(Size::new(f64::MAX, ROW_H))
         .with_inner_padding(Insets::from_sides(LEFT, RIGHT, 0.0, 0.0))
         .add_flex(identity(state, entry), 1.0)
         .add(status_cell(state, entry, &status))
@@ -183,6 +189,12 @@ fn build_row(state: &LauncherState, entry: &'static AppEntry) -> Box<dyn Widget>
         .add(Box::new(main));
     if state.is_expanded(entry.id) {
         column = column.add(card::more_row(state, entry, LEFT + 46.0));
+    }
+    if let Some(setup) = state.pending_setup(entry.id) {
+        column = column
+            .add(card::setup_text(&setup, &font, LEFT + 46.0))
+            .add(card::setup_buttons(state, entry.id, &font, LEFT + 46.0))
+            .add_flex(Box::new(Spacer::new()), 1.0);
     }
     Box::new(column)
 }

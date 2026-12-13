@@ -7,10 +7,13 @@
 //! - [`source`]: clone (or refresh) the app and its sibling repositories, `cargo build
 //!   --release`, and copy the program out.
 //! - [`archive`]: unpack `.zip` and `.tar.gz` safely.
+//! - [`toolchain`]: find git and cargo where their installers put them, and install what a
+//!   source build lacks (Rust, Apple's Command Line Tools) once the user agrees.
 
 pub mod archive;
 pub mod release;
 pub mod source;
+pub mod toolchain;
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
@@ -159,8 +162,15 @@ pub fn preferred_method(info: Option<&RepoInfo>) -> Method {
     }
 }
 
-/// Start installing (or updating) `entry` on a worker thread.
-pub fn start(paths: &Paths, entry: &'static AppEntry, info: Option<RepoInfo>, method: Method) -> Job {
+/// Start installing (or updating) `entry` on a worker thread, first setting up the build
+/// tools in `setup` (which the user agreed to; empty for a release install).
+pub fn start(
+    paths: &Paths,
+    entry: &'static AppEntry,
+    info: Option<RepoInfo>,
+    method: Method,
+    setup: Vec<toolchain::Setup>,
+) -> Job {
     let job = Job {
         status: Arc::new(Mutex::new(JobStatus {
             phase: "Starting…".to_string(),
@@ -178,10 +188,12 @@ pub fn start(paths: &Paths, entry: &'static AppEntry, info: Option<RepoInfo>, me
     let paths = paths.clone();
     let status = Arc::clone(&job.status);
     std::thread::spawn(move || {
-        let outcome = match method {
-            Method::Release => release::install(&paths, entry, info.as_ref(), &mut reporter),
-            Method::Source => source::install(&paths, entry, info.as_ref(), &mut reporter),
-        };
+        let outcome = toolchain::run_setup(&paths, &setup, &mut reporter).and_then(|()| {
+            match method {
+                Method::Release => release::install(&paths, entry, info.as_ref(), &mut reporter),
+                Method::Source => source::install(&paths, entry, info.as_ref(), &mut reporter),
+            }
+        });
         if let Ok(mut s) = status.lock() {
             s.outcome = Some(outcome);
         }
@@ -201,15 +213,6 @@ pub fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
     cmd
-}
-
-/// Whether `program --version` runs.
-pub fn tool_available(program: &str) -> bool {
-    command(program)
-        .arg("--version")
-        .output()
-        .map(|o| o.status.success())
-        .unwrap_or(false)
 }
 
 /// Start an installed program, detached from the launcher. Returns the child when the

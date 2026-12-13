@@ -35,6 +35,8 @@ flate2 = "1"
 tar = "0.4"
 # NativeInstaller setups (the family's Windows package): verified, all-or-nothing unpack.
 ni-payload = "0.1"
+# Checks rustup-init against the SHA-256 rust-lang publishes beside it.
+sha2 = "0.10"
 # The per-user data folder that holds installed apps and source checkouts.
 dirs = "7"
 # Open web demos, GitHub pages and folders.

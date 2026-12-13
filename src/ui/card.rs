@@ -1,6 +1,8 @@
 //! One app card: a version strip with the GitHub link, the icon and two-tone name, a status
 //! badge, the description, and the action row (Install / Open / Update / progress), with an
-//! optional row of secondary actions behind the "…" button.
+//! optional row of secondary actions behind the "…" button. While a source build waits for
+//! the user's yes to set up its build tools, the description gives way to what would be
+//! installed and the action row to "Install & build" / "Not now".
 //!
 //! Each card is its own `Rebuilder` keyed on [`LauncherState::card_version`], so a change to
 //! one app rebuilds only its card; live progress is painted by [`progress_line`] without
@@ -15,6 +17,7 @@ use agg_gui::{
 
 use crate::catalog::{AppEntry, Delivery};
 use crate::fonts::fa;
+use crate::install::toolchain::Setup;
 use crate::install::Method;
 use crate::platform::Os;
 use crate::state::{CardStatus, LauncherState};
@@ -62,6 +65,12 @@ fn build_card(state: &LauncherState, entry: &'static AppEntry) -> Box<dyn Widget
     ));
     if let Some(badge) = badge_text(state, entry, &status) {
         column = column.add(badge_widget(badge, &font));
+    }
+    if let Some(setup) = state.pending_setup(entry.id) {
+        column = column.add(setup_text(&setup, &font, PAD));
+        column = column.add_flex(Box::new(Spacer::new()), 1.0);
+        column = column.add(setup_buttons(state, entry.id, &font, PAD));
+        return Box::new(column);
     }
     if !list {
         column = column.add(Box::new(
@@ -357,6 +366,56 @@ impl Badge {
         ctx.set_fill_color(ink);
         text_centered(ctx, font, BADGE_FONT, &self.label, x + w / 2.0, y + h / 2.0);
     }
+}
+
+// ---------------------------------------------------------------------- setup consent
+
+/// What a source build would install first, one line each, under a lead-in.
+pub(crate) fn setup_text(
+    setup: &[Setup],
+    font: &Arc<agg_gui::text::Font>,
+    left: f64,
+) -> Box<dyn Widget> {
+    let mut text = String::from("Building from source first installs:");
+    for step in setup {
+        text.push_str("\n\u{2022} ");
+        text.push_str(step.describe());
+    }
+    Box::new(
+        Label::new(text, Arc::clone(font))
+            .with_font_size(12.0)
+            .with_wrap(true)
+            .with_h_anchor(HAnchor::STRETCH)
+            .with_margin(Insets::from_sides(left, PAD, 12.0, 0.0)),
+    )
+}
+
+/// "Install & build" and "Not now" for a waiting setup.
+pub(crate) fn setup_buttons(
+    state: &LauncherState,
+    id: &'static str,
+    font: &Arc<agg_gui::text::Font>,
+    left: f64,
+) -> Box<dyn Widget> {
+    let yes = state.clone();
+    let no = state.clone();
+    Box::new(
+        FlexRow::new()
+            .with_gap(8.0)
+            .with_h_anchor(HAnchor::STRETCH)
+            .with_min_size(Size::new(0.0, BUTTON_H))
+            .with_margin(Insets::from_sides(left, PAD, 10.0, 18.0))
+            .add_flex(
+                Box::new(
+                    primary_button("Install & build", font)
+                        .on_click(move || yes.confirm_setup(id)),
+                ),
+                1.0,
+            )
+            .add(Box::new(
+                outline_button("Not now", font).on_click(move || no.decline_setup(id)),
+            )),
+    )
 }
 
 // ---------------------------------------------------------------------- actions

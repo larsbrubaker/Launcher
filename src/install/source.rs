@@ -14,7 +14,8 @@ use std::process::Stdio;
 
 use crate::catalog::AppEntry;
 use crate::github::RepoInfo;
-use crate::install::{command, remove_other_versions, tool_available, Reporter};
+use crate::install::toolchain::Tools;
+use crate::install::{remove_other_versions, Reporter};
 use crate::platform::Os;
 use crate::store::{now_secs, remove_dir_if_present, InstallSource, Installed, Paths};
 
@@ -28,12 +29,7 @@ pub fn install(
         .native()
         .ok_or_else(|| format!("{} has no desktop version", entry.name))?;
     reporter.report("Checking for git and cargo…", None);
-    if !tool_available("git") {
-        return Err("Building from source needs git (https://git-scm.com)".to_string());
-    }
-    if !tool_available("cargo") {
-        return Err("Building from source needs Rust (https://rustup.rs)".to_string());
-    }
+    let tools = Tools::find()?;
 
     let mut repos: Vec<&str> = build.siblings.to_vec();
     repos.push(entry.repo);
@@ -46,12 +42,12 @@ pub fn install(
         };
         let label = format!("Fetching {} ({}/{})", crate::store::repo_name(repo), i + 1, repos.len());
         reporter.report(label, None);
-        sync_checkout(paths, repo, branch, reporter)?;
+        sync_checkout(&tools, paths, repo, branch, reporter)?;
     }
 
     let checkout = paths.checkout_dir(entry.repo);
-    let commit = head_commit(&checkout)?;
-    run_cargo_build(&checkout, build.package, reporter)?;
+    let commit = head_commit(&tools, &checkout)?;
+    run_cargo_build(&tools, &checkout, build.package, reporter)?;
     reporter.check_cancel()?;
 
     reporter.report("Installing…", None);
@@ -85,6 +81,7 @@ pub fn install(
 
 /// Clone `repo` (shallow, with submodules), or fetch its newest commit and reset to it.
 fn sync_checkout(
+    tools: &Tools,
     paths: &Paths,
     repo: &str,
     branch: Option<&str>,
@@ -94,9 +91,10 @@ fn sync_checkout(
     let url = format!("https://github.com/{repo}.git");
     if dir.join(".git").exists() {
         let refspec = branch.unwrap_or("HEAD");
-        run_git(&dir, &["fetch", "--depth", "1", "origin", refspec], reporter)?;
-        run_git(&dir, &["reset", "--hard", "FETCH_HEAD"], reporter)?;
+        run_git(tools, &dir, &["fetch", "--depth", "1", "origin", refspec], reporter)?;
+        run_git(tools, &dir, &["reset", "--hard", "FETCH_HEAD"], reporter)?;
         run_git(
+            tools,
             &dir,
             &["submodule", "update", "--init", "--recursive", "--depth", "1"],
             reporter,
@@ -116,13 +114,13 @@ fn sync_checkout(
             args.extend(["--branch", b]);
         }
         args.extend([url.as_str(), target.as_str()]);
-        run_git(&paths.src_dir(), &args, reporter)?;
+        run_git(tools, &paths.src_dir(), &args, reporter)?;
     }
     Ok(())
 }
 
-fn run_git(cwd: &Path, args: &[&str], reporter: &Reporter) -> Result<(), String> {
-    let mut cmd = command("git");
+fn run_git(tools: &Tools, cwd: &Path, args: &[&str], reporter: &Reporter) -> Result<(), String> {
+    let mut cmd = tools.git();
     cmd.args(args)
         .current_dir(cwd)
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -147,8 +145,9 @@ fn run_git(cwd: &Path, args: &[&str], reporter: &Reporter) -> Result<(), String>
     Err(format!("git {} failed: {}", args[0], last_line(&message)))
 }
 
-fn head_commit(dir: &Path) -> Result<String, String> {
-    let output = command("git")
+fn head_commit(tools: &Tools, dir: &Path) -> Result<String, String> {
+    let output = tools
+        .git()
         .args(["rev-parse", "HEAD"])
         .current_dir(dir)
         .output()
@@ -161,9 +160,14 @@ fn head_commit(dir: &Path) -> Result<String, String> {
 
 /// `cargo build --release -p <package>`, reporting cargo's own progress bar ("Building
 /// [===>  ] 120/310: …"), which it prints to a pipe when `CARGO_TERM_PROGRESS_WHEN=always`.
-fn run_cargo_build(checkout: &Path, package: &str, reporter: &mut Reporter) -> Result<(), String> {
+fn run_cargo_build(
+    tools: &Tools,
+    checkout: &Path,
+    package: &str,
+    reporter: &mut Reporter,
+) -> Result<(), String> {
     reporter.report(format!("Building {package}…"), None);
-    let mut cmd = command("cargo");
+    let mut cmd = tools.cargo();
     cmd.args(["build", "--release", "-p", package])
         .current_dir(checkout)
         .env("CARGO_TERM_PROGRESS_WHEN", "always")
