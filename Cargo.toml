@@ -23,8 +23,8 @@ name = "launcher"
 path = "src/lib.rs"
 
 [dependencies]
-agg-gui = "0.8"
-agg-gui-shell = "0.10"
+agg-gui = "0.9"
+agg-gui-shell = "0.11"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # GitHub API and release downloads (blocking, on worker threads).
@@ -41,7 +41,7 @@ dirs = "7"
 opener = { version = "0.9", features = ["reveal"] }
 # Panic reports to the MatterHackers CrashReporter, with the user's consent; the ingest key is
 # compiled in by the release workflow (CRASH_REPORTER_KEY), so other builds never send.
-crash-report = { version = "0.1", features = ["agg-gui"] }
+crash-report = { version = "0.2", features = ["agg-gui"] }
 
 # macOS ignores the winit window icon; set the Dock icon through AppKit instead.
 [target.'cfg(target_os = "macos")'.dependencies]
