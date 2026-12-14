@@ -47,13 +47,14 @@ pub fn install(
 
     let checkout = paths.checkout_dir(entry.repo);
     let commit = head_commit(&tools, &checkout)?;
-    run_cargo_build(&tools, &checkout, build.package, reporter)?;
+    let workspace = checkout.join(build.workspace);
+    run_cargo_build(&tools, &workspace, build.package, reporter)?;
     reporter.check_cancel()?;
 
     reporter.report("Installing…", None);
     let os = Os::current();
     let bin_name = format!("{}{}", build.bin, os.exe_suffix());
-    let built = checkout.join("target").join("release").join(&bin_name);
+    let built = workspace.join("target").join("release").join(&bin_name);
     if !built.is_file() {
         return Err(format!("cargo finished but {} is missing", built.display()));
     }
@@ -68,7 +69,7 @@ pub fn install(
         copy_dir(&assets, &dest.join("assets")).map_err(|e| e.to_string())?;
     }
     remove_other_versions(paths, entry.id, &folder);
-    let version = crate_version(&checkout).unwrap_or_else(|| "dev".to_string());
+    let version = crate_version(&workspace).unwrap_or_else(|| "dev".to_string());
     Ok(Installed {
         version,
         source: InstallSource::Source,

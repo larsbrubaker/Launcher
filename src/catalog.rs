@@ -26,6 +26,8 @@ pub enum Delivery {
 /// How to build a native app from source.
 #[derive(Clone, Copy, Debug)]
 pub struct NativeBuild {
+    /// Cargo workspace relative to the checkout root.
+    pub workspace: &'static str,
     /// Cargo package that produces the program (`cargo build -p`).
     pub package: &'static str,
     /// Name of the binary that package builds (without `.exe`).
@@ -109,6 +111,7 @@ const fn native(
     platforms: &'static [Os],
 ) -> Delivery {
     Delivery::Native(NativeBuild {
+        workspace: "",
         package,
         bin,
         siblings,
@@ -118,6 +121,44 @@ const fn native(
 
 /// Every entry, apps first.
 pub const CATALOG: &[AppEntry] = &[
+    AppEntry {
+        id: "box3d-rust",
+        name: "Box3D Studio",
+        name_split: 5,
+        tagline: "Interactive 3D physics demos",
+        description: "Explore Box3D scenes, grab objects and step through contacts in a 3D viewport.",
+        repo: "larsbrubaker/box3d-rust",
+        demo_url: Some("https://larsbrubaker.github.io/box3d-rust/"),
+        delivery: Delivery::Native(NativeBuild {
+            workspace: "demo/native",
+            package: "box3d-native",
+            bin: "box3d-native",
+            siblings: &AGG,
+            platforms: &DESKTOP,
+        }),
+        section: Section::Apps,
+        icon: '\u{f1b3}',
+        accent: (0x00, 0x77, 0x6f),
+    },
+    AppEntry {
+        id: "box2d-rust",
+        name: "Box2D Studio",
+        name_split: 5,
+        tagline: "Interactive 2D physics demos",
+        description: "Explore Box2D scenes, drag bodies and inspect contacts frame by frame.",
+        repo: "larsbrubaker/box2d-rust",
+        demo_url: Some("https://larsbrubaker.github.io/box2d-rust/"),
+        delivery: Delivery::Native(NativeBuild {
+            workspace: "demo/native",
+            package: "box2d-native",
+            bin: "box2d-native",
+            siblings: &AGG,
+            platforms: &DESKTOP,
+        }),
+        section: Section::Apps,
+        icon: '\u{f096}',
+        accent: (0xd9, 0x8a, 0x1c),
+    },
     AppEntry {
         id: "notewell",
         name: "Notewell",
@@ -398,32 +439,6 @@ pub const CATALOG: &[AppEntry] = &[
         accent: (0x4a, 0x55, 0x68),
     },
     AppEntry {
-        id: "box2d-rust",
-        name: "box2d-rust",
-        name_split: 5,
-        tagline: "2D physics engine",
-        description: "A behaviour-exact port of Box2D v3.",
-        repo: "larsbrubaker/box2d-rust",
-        demo_url: Some("https://larsbrubaker.github.io/box2d-rust/"),
-        delivery: Delivery::Web,
-        section: Section::Libraries,
-        icon: '\u{f096}',
-        accent: (0xd9, 0x8a, 0x1c),
-    },
-    AppEntry {
-        id: "box3d-rust",
-        name: "box3d-rust",
-        name_split: 5,
-        tagline: "3D physics engine",
-        description: "A port of Box3D following the box2d-rust playbook.",
-        repo: "larsbrubaker/box3d-rust",
-        demo_url: Some("https://larsbrubaker.github.io/box3d-rust/"),
-        delivery: Delivery::Web,
-        section: Section::Libraries,
-        icon: '\u{f1b3}',
-        accent: (0x24, 0x3b, 0x8f),
-    },
-    AppEntry {
         id: "whistle-rust",
         name: "whistle-rust",
         name_split: 7,
@@ -455,6 +470,28 @@ mod tests {
                 assert_ne!(a.id, b.id);
             }
         }
+    }
+
+    #[test]
+    fn studio_builds_in_the_nested_demo_workspace() {
+        let entry = find("box3d-rust").unwrap();
+        let build = entry.native().unwrap();
+        assert_eq!(entry.section, Section::Apps);
+        assert_eq!(build.workspace, "demo/native");
+        assert_eq!(build.bin, "box3d-native");
+        assert!(entry.demo_url.is_some());
+    }
+
+    #[test]
+    fn box2d_studio_offers_desktop_and_browser_builds() {
+        let entry = find("box2d-rust").unwrap();
+        let build = entry.native().unwrap();
+        assert_eq!(entry.section, Section::Apps);
+        assert_eq!(build.workspace, "demo/native");
+        assert_eq!(build.package, "box2d-native");
+        assert_eq!(build.bin, "box2d-native");
+        assert_eq!(build.siblings, &AGG);
+        assert_eq!(entry.demo_url, Some("https://larsbrubaker.github.io/box2d-rust/"));
     }
 
     #[test]

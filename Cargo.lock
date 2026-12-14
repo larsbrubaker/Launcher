@@ -71,8 +71,9 @@ dependencies = [
 [[package]]
 name = "agg-gui"
 version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6a837bd06c277b76da95a7cb94a1e11f404c0192f016e871b489d92c1df1b8b5"
 dependencies = [
- "agg-path-edit",
  "agg-rust",
  "base64 0.22.1",
  "bevy_reflect",
@@ -86,7 +87,6 @@ dependencies = [
  "qrcodegen",
  "rustls-rustcrypto",
  "rustybuzz",
- "svgtypes",
  "tess2-rust",
  "ttf-parser",
  "ureq 3.6.0",
@@ -101,6 +101,8 @@ dependencies = [
 [[package]]
 name = "agg-gui-shell"
 version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05c2f89d6a2609ede945de4a8c8723a092be71ed2c6441b12e0b10c54cfb1fc1"
 dependencies = [
  "agg-gui",
  "agg-gui-wgpu",
@@ -116,6 +118,8 @@ dependencies = [
 [[package]]
 name = "agg-gui-wgpu"
 version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "35559feb562be59607de7f60d00ba7f917efb8edbd730fc7d49c8685b854da58"
 dependencies = [
  "agg-gui",
  "agg-rust",
@@ -129,6 +133,8 @@ dependencies = [
 [[package]]
 name = "agg-os"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9e1e46200a3dfd1c52d1fb5fb1f18fcf0ac04bac36e2188076db9e95c972254d"
 dependencies = [
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -137,12 +143,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "agg-path-edit"
-version = "0.1.0"
-
-[[package]]
 name = "agg-rust"
 version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2caa3571efce22b6c61a267fd8d92241713f74574cd0cf7c2da6b23a0c78e1fa"
 
 [[package]]
 name = "ahash"
@@ -2315,6 +2319,8 @@ dependencies = [
 [[package]]
 name = "ni-payload"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a8e51295f3d803d8691d6fbd47e96af9f79bb3a62a751d3ceb02566ff54e41c"
 dependencies = [
  "anyhow",
  "lzma-rust2",
@@ -3312,7 +3318,7 @@ dependencies = [
 
 [[package]]
 name = "rust-apps-launcher"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "agg-gui",
  "agg-gui-shell",
@@ -3888,6 +3894,8 @@ dependencies = [
 [[package]]
 name = "tess2-rust"
 version = "1.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "adfe5b3a8b7b279a1911859669e426b20bad2d265613e8f8387cc6d1a642d9fd"
 
 [[package]]
 name = "thiserror"
@@ -5532,11 +5540,3 @@ dependencies = [
  "syn 3.0.10",
  "winnow 1.0.5",
 ]
-
-[[patch.unused]]
-name = "manifold-rust"
-version = "0.19.8"
-
-[[patch.unused]]
-name = "ni-installer"
-version = "0.2.0"
