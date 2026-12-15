@@ -34,6 +34,7 @@ pub enum CardStatus {
     WebOnly,
     /// A desktop app that doesn't run on this OS.
     Unsupported,
+    Checking,
     NotInstalled { method: Method },
     Working(JobStatus),
     Installed { update: Option<Method> },
@@ -158,6 +159,7 @@ impl LauncherState {
         std::thread::spawn(move || {
             let agent = github::agent();
             let mut cache = Cache {
+                launcher_version: env!("CARGO_PKG_VERSION").to_string(),
                 fetched_at: store::now_secs(),
                 ..Cache::default()
             };
@@ -242,6 +244,7 @@ impl LauncherState {
                 }
                 if !result.errors.is_empty() {
                     merged.fetched_at = cache.fetched_at;
+                    merged.launcher_version.clone_from(&cache.launcher_version);
                 }
                 *cache = merged;
                 let _ = cache.save(&self.0.paths);
@@ -381,9 +384,14 @@ impl LauncherState {
             Some(installed) => CardStatus::Installed {
                 update: self.update_for(entry, &installed),
             },
-            None => CardStatus::NotInstalled {
-                method: install::preferred_method(self.repo_info(entry).as_ref()),
-            },
+            None => {
+                let method = install::preferred_method(self.repo_info(entry).as_ref());
+                if method == Method::Source && self.is_refreshing() {
+                    CardStatus::Checking
+                } else {
+                    CardStatus::NotInstalled { method }
+                }
+            }
         }
     }
 

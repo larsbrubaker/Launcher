@@ -133,6 +133,7 @@ fn version_strip(
         },
         (_, Some(i)) => format!("v{}", i.version),
         (CardStatus::WebOnly, _) => "web".to_string(),
+        (CardStatus::Checking, _) => "checking".to_string(),
         _ => match latest {
             Some(l) => format!("v{l}"),
             None => "source".to_string(),
@@ -437,6 +438,10 @@ fn action_row(
         move || f(&s, id)
     };
     match status {
+        CardStatus::Checking => {
+            let label = Label::new("Checking for downloads…", Arc::clone(&font)).with_dim(true);
+            row = row.add_flex(Box::new(label), 1.0);
+        }
         CardStatus::NotInstalled { method } => {
             let label = match method {
                 Method::Release => "Install",

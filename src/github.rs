@@ -36,7 +36,10 @@ pub struct Release {
 impl Release {
     /// The tag as a display version (`v0.1.1` → `0.1.1`).
     pub fn version(&self) -> &str {
-        self.tag.strip_prefix('v').unwrap_or(&self.tag)
+        self.tag
+            .strip_prefix("studio-v")
+            .or_else(|| self.tag.strip_prefix('v'))
+            .unwrap_or(&self.tag)
     }
 }
 
@@ -55,6 +58,9 @@ pub struct RepoInfo {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Cache {
+    /// Older catalogs may have listed today's desktop apps as web-only,
+    /// in which case a recent fetch never looked up their releases.
+    pub launcher_version: String,
     pub fetched_at: u64,
     pub repos: BTreeMap<String, RepoInfo>,
 }
@@ -78,7 +84,8 @@ impl Cache {
     }
 
     pub fn is_stale(&self) -> bool {
-        now_secs().saturating_sub(self.fetched_at) > CACHE_TTL_SECS
+        self.launcher_version != env!("CARGO_PKG_VERSION")
+            || now_secs().saturating_sub(self.fetched_at) > CACHE_TTL_SECS
     }
 }
 
@@ -245,6 +252,27 @@ pub fn download(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upgrade_refreshes_recent_web_only_cache() {
+        let json = serde_json::json!({
+            "fetched_at": now_secs(),
+            "repos": {"larsbrubaker/box3d-rust": {"release": null}}
+        });
+        let mut cache: Cache = serde_json::from_value(json).unwrap();
+        assert!(cache.is_stale());
+        cache.launcher_version = "0.1.5".into();
+        assert!(cache.is_stale());
+        cache.launcher_version = env!("CARGO_PKG_VERSION").into();
+        assert!(!cache.is_stale());
+    }
+
+    #[test]
+    fn studio_versions_keep_the_full_tag_for_updates() {
+        let release = parse_release(&serde_json::json!({"tag_name":"studio-v0.1.1"})).unwrap();
+        assert_eq!(release.version(), "0.1.1");
+        assert_eq!(release.tag, "studio-v0.1.1");
+    }
 
     #[test]
     fn parses_release_json() {

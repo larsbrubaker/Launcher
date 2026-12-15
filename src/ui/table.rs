@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use agg_gui::widgets::{FlexColumn, FlexRow, Rebuilder, Spacer};
+use agg_gui::widgets::{FlexColumn, FlexRow, Label, Rebuilder, Spacer};
 use agg_gui::{
     Color, DrawCtx, Event, EventResult, HAnchor, Insets, MouseButton, Rect, Size, VAnchor, Widget,
     WidgetBase,
@@ -309,6 +309,10 @@ fn action_cell(
         move || f(&s, id)
     };
     match status {
+        CardStatus::Checking => {
+            let label = Label::new("Checking for downloads…", Arc::clone(&font)).with_dim(true);
+            row = row.add_flex(Box::new(label), 1.0);
+        }
         CardStatus::NotInstalled { method } => {
             let label = match method {
                 Method::Release => "Install",
