@@ -341,7 +341,13 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Search 10,000 Thingiverse models with their mesh-quality metadata.",
         repo: "larsbrubaker/Thingi10K",
         demo_url: Some("https://larsbrubaker.github.io/Thingi10K/"),
-        delivery: Delivery::Web,
+        delivery: Delivery::Native(NativeBuild {
+            workspace: "viewer",
+            package: "thingi10k-native",
+            bin: "thingi10k-native",
+            siblings: &AGG,
+            platforms: &DESKTOP,
+        }),
         section: Section::Apps,
         icon: '\u{f1b3}',
         accent: (0x16, 0x8a, 0x8a),
@@ -492,6 +498,17 @@ mod tests {
         assert_eq!(build.bin, "box2d-native");
         assert_eq!(build.siblings, &AGG);
         assert_eq!(entry.demo_url, Some("https://larsbrubaker.github.io/box2d-rust/"));
+    }
+
+    #[test]
+    fn thingi10k_offers_desktop_and_browser_builds() {
+        let entry = find("thingi10k").unwrap();
+        let build = entry.native().unwrap();
+        assert_eq!(build.workspace, "viewer");
+        assert_eq!(build.package, "thingi10k-native");
+        assert_eq!(build.bin, build.package);
+        assert_eq!(build.siblings, &AGG);
+        assert_eq!(entry.demo_url, Some("https://larsbrubaker.github.io/Thingi10K/"));
     }
 
     #[test]
