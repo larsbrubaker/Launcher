@@ -328,7 +328,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "The classic 7-minute workout with animated exercises and a history calendar.",
         repo: "larsbrubaker/7-minute-workout",
         demo_url: Some("https://larsbrubaker.github.io/7-minute-workout/"),
-        delivery: Delivery::Web,
+        delivery: native("workout-native", "workout", &AGG, &DESKTOP),
         section: Section::Apps,
         icon: '\u{f21e}',
         accent: (0xe0, 0x45, 0x3a),
@@ -498,6 +498,17 @@ mod tests {
         assert_eq!(build.bin, "box2d-native");
         assert_eq!(build.siblings, &AGG);
         assert_eq!(entry.demo_url, Some("https://larsbrubaker.github.io/box2d-rust/"));
+    }
+
+    #[test]
+    fn workout_offers_desktop_and_browser_builds() {
+        let entry = find("7-minute-workout").unwrap();
+        let build = entry.native().unwrap();
+        assert_eq!(build.package, "workout-native");
+        assert_eq!(build.bin, "workout");
+        assert_eq!(build.siblings, &AGG);
+        assert_eq!(build.platforms, &DESKTOP);
+        assert_eq!(entry.demo_url, Some("https://larsbrubaker.github.io/7-minute-workout/"));
     }
 
     #[test]
