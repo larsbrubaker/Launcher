@@ -4,6 +4,8 @@ One window that lists the public [rust-apps](https://github.com/larsbrubaker/rus
 applications and installs, updates and runs them, in the spirit of a desktop app suite
 launcher. Built on [agg-gui](https://github.com/larsbrubaker/agg-gui), like the apps it launches.
 
+- **Solitaire** now lists Marlin Eller's 55 games. Open Solitaire 0.2.0 or later and choose
+  **More Games** to browse the collection.
 - **7-Minute Workout** is available on macOS, Windows and Linux in Launcher 0.1.8 and later.
   Install it to train offline or open the browser version. Each keeps its own workout history.
 - **Thingi10K**, **Box3D Studio** and **Box2D Studio** are in Apps. Choose **Install** for the
