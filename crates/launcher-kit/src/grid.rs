@@ -4,7 +4,7 @@
 
 use agg_gui::{DrawCtx, Event, EventResult, HAnchor, Rect, Size, Widget, WidgetBase};
 
-use crate::ui::kit;
+use crate::kit;
 
 /// Narrowest a grid column gets before the grid drops a column.
 pub const MIN_CARD_W: f64 = 330.0;

@@ -419,36 +419,18 @@ impl LauncherState {
     /// The entries the grid shows, in order.
     pub fn visible_entries(&self) -> Vec<&'static AppEntry> {
         let section = self.section();
-        let search = self.0.search.borrow().trim().to_lowercase();
-        let show_hidden = self.0.show_hidden.get();
         let settings = self.0.settings.borrow();
         let cache = self.0.cache.borrow();
-        let mut list: Vec<&'static AppEntry> = CATALOG
-            .iter()
-            .filter(|e| e.section == section)
-            .filter(|e| show_hidden == settings.hidden.contains(e.id))
-            .filter(|e| {
-                search.is_empty()
-                    || [e.name, e.tagline, e.description, e.repo]
-                        .iter()
-                        .any(|t| t.to_lowercase().contains(&search))
-            })
-            .collect();
-        let pushed = |e: &AppEntry| {
-            cache
-                .repos
-                .get(e.repo)
-                .and_then(|i| i.pushed_at.clone())
-                .unwrap_or_default()
-        };
-        match settings.sort {
-            SortMode::RecentlyUpdated => list.sort_by_key(|e| std::cmp::Reverse(pushed(e))),
-            SortMode::Name => list.sort_by_key(|e| e.name.to_lowercase()),
-            SortMode::InstalledFirst => {
-                list.sort_by_key(|e| (!settings.installed.contains_key(e.id), e.name.to_lowercase()))
-            }
-        }
-        list
+        launcher_kit::visible(
+            CATALOG.iter().filter(|e| {
+                e.section == section && self.show_hidden() == settings.hidden.contains(e.id)
+            }),
+            &self.0.search.borrow(),
+            settings.sort,
+            |e| [e.name, e.tagline, e.description, e.repo],
+            |e| settings.installed.contains_key(e.id),
+            |e| cache.repos.get(e.repo).and_then(|i| i.pushed_at.clone()).unwrap_or_default(),
+        )
     }
 
     /// Changes whenever the set or order of cards changes.

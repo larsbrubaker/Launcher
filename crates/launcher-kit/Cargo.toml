@@ -1,0 +1,12 @@
+[package]
+name = "launcher-kit"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT"
+description = "Shared native catalog, launcher controls and layout for agg-gui"
+repository = "https://github.com/larsbrubaker/Launcher"
+
+[dependencies]
+agg-gui = "0.9"
+serde = { version = "1", features = ["derive"] }

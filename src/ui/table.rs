@@ -212,7 +212,7 @@ fn identity(state: &LauncherState, entry: &'static AppEntry) -> Box<dyn Widget> 
             let v = ctx.visuals();
             let icon = 36.0;
             let iy = (h - icon) / 2.0;
-            card::paint_icon(ctx, &font, entry, 0.0, iy, icon);
+            launcher_kit::card::paint_icon(ctx, &font, &entry.identity(), 0.0, iy, icon);
             let x = icon + 14.0;
             let room = (w - x).max(0.0);
             let name_y = h / 2.0 + 9.0;

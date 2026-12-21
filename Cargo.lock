@@ -2120,6 +2120,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "launcher-kit"
+version = "0.1.0"
+dependencies = [
+ "agg-gui",
+ "serde",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3325,6 +3333,7 @@ dependencies = [
  "crash-report",
  "dirs 7.0.0",
  "flate2",
+ "launcher-kit",
  "ni-payload",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",

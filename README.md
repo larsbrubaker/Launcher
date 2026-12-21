@@ -80,3 +80,15 @@ GitHub); `LAUNCHER_HOME=<dir>` uses another data folder.
 Add an `AppEntry` to `src/catalog.rs`: its repository, the Cargo package and binary that
 make the desktop program, and the sibling repositories its `Cargo.toml` reaches by
 relative path.
+
+## Sharing the launcher UI
+
+The MIT-licensed [launcher-kit](crates/launcher-kit/src/lib.rs) workspace member
+owns the native shell layout, toolbar, searchable catalog ordering, card
+components, scrolling grid and list. Implement its `Catalog` trait with a
+cloneable handle to your model and pass it to `launcher_kit::build_root`.
+The host supplies the branding, sections, rows, actions and data sources.
+Optional controls such as the update banner are absent until supplied.
+Using the kit alone does not run GitHub checks or install software.
+
+Run `cargo test --workspace` to cover both the public launcher and the kit.

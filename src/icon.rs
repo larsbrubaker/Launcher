@@ -56,7 +56,7 @@ pub fn app_glyph_scale(size: u32) -> f64 {
         17..=24 => 0.58,
         25..=32 => 0.52,
         33..=47 => 0.49,
-        _ => crate::ui::card::TILE_GLYPH,
+        _ => launcher_kit::card::TILE_GLYPH,
     }
 }
 
@@ -69,7 +69,7 @@ pub fn app_tile_rgba(entry: &crate::catalog::AppEntry, size: u32) -> Vec<u8> {
     {
         let mut ctx = GfxCtx::new(&mut fb);
         let s = size as f64;
-        crate::ui::card::paint_tile(&mut ctx, &font, entry, 0.0, 0.0, s, app_glyph_scale(size));
+        launcher_kit::card::paint_tile(&mut ctx, &font, &entry.identity(), 0.0, 0.0, s, app_glyph_scale(size));
     }
     unpremultiply(fb.pixels_flipped())
 }

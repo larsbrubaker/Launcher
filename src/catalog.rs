@@ -64,6 +64,15 @@ pub struct AppEntry {
 }
 
 impl AppEntry {
+    pub fn identity(&self) -> launcher_kit::card::Identity {
+        launcher_kit::card::Identity {
+            name: self.name,
+            name_split: self.name_split,
+            tagline: self.tagline,
+            icon: self.icon,
+            accent: self.accent,
+        }
+    }
     pub fn github_url(&self) -> String {
         format!("https://github.com/{}", self.repo)
     }

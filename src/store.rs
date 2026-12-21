@@ -93,30 +93,7 @@ pub struct Installed {
     pub installed_at: u64,
 }
 
-/// How the grid is ordered.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SortMode {
-    #[default]
-    RecentlyUpdated,
-    Name,
-    InstalledFirst,
-}
-
-impl SortMode {
-    pub const ALL: [SortMode; 3] = [
-        SortMode::RecentlyUpdated,
-        SortMode::Name,
-        SortMode::InstalledFirst,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            SortMode::RecentlyUpdated => "Recently updated",
-            SortMode::Name => "Name",
-            SortMode::InstalledFirst => "Installed first",
-        }
-    }
-}
+pub use launcher_kit::SortMode;
 
 /// Everything saved in `launcher.json`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

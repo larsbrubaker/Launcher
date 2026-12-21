@@ -11,6 +11,8 @@
 //! - [`state`] — `LauncherState`, the UI's model and actions.
 //! - [`ui`] — the widget tree (agg-gui).
 
+pub use launcher_kit::widget_common;
+
 pub mod catalog;
 pub mod fonts;
 pub mod github;
