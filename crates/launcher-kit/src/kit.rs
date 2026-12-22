@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use agg_gui::text::Font;
-use agg_gui::widgets::{Button, ButtonTheme};
+use agg_gui::widgets::{Button, ButtonTheme, Label};
 use agg_gui::{
     Color, DrawCtx, Event, EventResult, HAnchor, Insets, Rect, Size, VAnchor, Widget, WidgetBase,
 };
@@ -68,17 +68,51 @@ pub fn paper(v: &agg_gui::Visuals) -> Color {
     }
 }
 
-/// Grid lines and card borders.
+/// Borders of cards and panels, and the lines under the header and over the status bar.
 pub fn rule(v: &agg_gui::Visuals) -> Color {
     if v.is_dark() {
         v.separator
     } else {
-        Color::from_rgb8(0xc9, 0xc7, 0xc0)
+        Color::from_rgb8(0xd5, 0xd3, 0xcc)
     }
+}
+
+/// Lines between the rows inside a white panel, lighter than its border.
+pub fn hairline() -> Color {
+    Color::from_rgb8(0xe6, 0xe4, 0xde)
 }
 
 pub fn ink() -> Color {
     Color::from_rgb8(0x14, 0x14, 0x14)
+}
+
+/// The one accent: links, and buttons that get something the user doesn't have yet.
+pub fn blue() -> Color {
+    Color::from_rgb8(0x0b, 0x5c, 0xad)
+}
+
+/// Something went wrong.
+pub fn red() -> Color {
+    Color::from_rgb8(0xb0, 0x24, 0x24)
+}
+
+/// `color` as text on white: darkened until it reaches the 4.5:1 contrast small text needs.
+pub fn readable(color: Color) -> Color {
+    fn luminance(c: Color) -> f32 {
+        let l = |v: f32| {
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * l(c.r) + 0.7152 * l(c.g) + 0.0722 * l(c.b)
+    }
+    let mut c = color;
+    while 1.05 / (luminance(c) + 0.05) < 4.5 {
+        c = c.lerp(Color::black(), 0.04);
+    }
+    c
 }
 
 pub fn accent_color(rgb: (u8, u8, u8)) -> Color {
@@ -142,72 +176,168 @@ pub fn elide(font: &Arc<Font>, size: f64, text: &str, width: f64) -> String {
     String::new()
 }
 
-/// Letter-spaced capitals, the ArtCraft-style label look ("OPEN", "GITHUB").
-pub fn caps(text: &str) -> String {
-    let upper = text.to_uppercase();
-    let mut out = String::with_capacity(upper.len() * 2);
-    for (i, c) in upper.chars().enumerate() {
-        if i > 0 && c != ' ' {
-            out.push('\u{2009}');
-        }
-        out.push(c);
+/// `text` cut from its start to fit `width`: the end of a path tells more than its start.
+pub fn elide_start(font: &Arc<Font>, size: f64, text: &str, width: f64) -> String {
+    if measure(font, size, text) <= width {
+        return text.to_owned();
     }
-    out
+    for (i, _) in text.char_indices().skip(1) {
+        let candidate = format!("…{}", &text[i..]);
+        if measure(font, size, &candidate) <= width {
+            return candidate;
+        }
+    }
+    String::new()
 }
 
-/// Height of every action button.
-pub const BUTTON_H: f64 = 34.0;
-pub const BUTTON_FONT: f64 = 11.5;
+/// Height of a button in a card, and of one in the toolbar or a list row.
+pub const BUTTON_H: f64 = 36.0;
+pub const SMALL_BUTTON_H: f64 = 34.0;
+pub const BUTTON_FONT: f64 = 13.0;
+pub const RADIUS: f64 = 4.0;
 
-/// Outlined, square-cornered secondary button.
-pub fn outline_button(label: &str, font: &Arc<Font>) -> Button {
-    // Theme first: `with_theme` rebuilds the label in the theme's (white) colour, and
-    // `with_subtle` then recolours it to the text colour. A subtle button with no
-    // `active_fn` counts as active (accent fill), hence the `|| false`.
-    Button::new(caps(label), Arc::clone(font))
+fn theme(background: Color, hovered: Color, pressed: Color, label: Color) -> ButtonTheme {
+    ButtonTheme {
+        background,
+        background_hovered: hovered,
+        background_pressed: pressed,
+        label_color: label,
+        border_radius: RADIUS,
+        focus_ring_color: Color::rgba(0.04, 0.36, 0.68, 0.7),
+        focus_ring_width: 2.0,
+    }
+}
+
+/// Set the button's label in the bold face. Last: other builders make the label anew.
+fn bold(mut button: Button) -> Button {
+    let label = button.children_mut().first_mut();
+    if let Some(label) = label
+        .and_then(|c| c.as_any_mut())
+        .and_then(|c| c.downcast_mut::<Label>())
+    {
+        label.set_bold(true);
+    }
+    button
+}
+
+fn outlined(label: &str, font: &Arc<Font>) -> Button {
+    // A subtle button with no `active_fn` counts as active (accent fill), hence `|| false`.
+    Button::new(label, Arc::clone(font))
         .with_font_size(BUTTON_FONT)
-        .with_theme(ButtonTheme {
-            border_radius: 0.0,
-            ..ButtonTheme::default()
-        })
+        .with_theme(theme(Color::white(), Color::white(), Color::white(), ink()))
         .with_subtle()
         .with_outlined()
         .with_active_fn(|| false)
-        .with_min_size(Size::new(0.0, BUTTON_H))
 }
 
-/// Solid black primary button.
+/// `height` tall, and never too narrow for `label` and some room at its sides.
+fn room(label: &str, font: &Arc<Font>, height: f64) -> Size {
+    Size::new((measure(font, BUTTON_FONT, label) + 30.0).ceil(), height)
+}
+
+/// White, outlined: for what the user can already do, such as opening an installed app.
+pub fn outline_button(label: &str, font: &Arc<Font>) -> Button {
+    bold(outlined(label, font).with_min_size(room(label, font, BUTTON_H)))
+}
+
+/// White, outlined, regular weight: the toolbar's and the details' lesser controls.
+pub fn quiet_button(label: &str, font: &Arc<Font>) -> Button {
+    outlined(label, font).with_min_size(room(label, font, SMALL_BUTTON_H))
+}
+
+/// Solid blue: for getting something new.
 pub fn primary_button(label: &str, font: &Arc<Font>) -> Button {
-    let ink = ink();
-    Button::new(caps(label), Arc::clone(font))
+    bold(
+        Button::new(label, Arc::clone(font))
+            .with_font_size(BUTTON_FONT)
+            .with_theme(theme(
+                blue(),
+                Color::from_rgb8(0x0a, 0x4f, 0x95),
+                Color::from_rgb8(0x08, 0x3f, 0x78),
+                Color::white(),
+            ))
+            .with_min_size(room(label, font, BUTTON_H)),
+    )
+}
+
+/// Blue text with no box until the pointer is over it.
+pub fn link_button(label: &str, font: &Arc<Font>) -> Button {
+    let tint = |a| Color::rgba(0.04, 0.36, 0.68, a);
+    Button::new(label, Arc::clone(font))
         .with_font_size(BUTTON_FONT)
-        .with_theme(ButtonTheme {
-            background: ink,
-            background_hovered: Color::from_rgb8(0x3a, 0x3a, 0x3a),
-            background_pressed: Color::from_rgb8(0x00, 0x00, 0x00),
-            label_color: Color::white(),
-            border_radius: 0.0,
-            focus_ring_color: Color::rgba(0.0, 0.0, 0.0, 0.4),
-            focus_ring_width: 2.0,
-        })
-        .with_min_size(Size::new(0.0, BUTTON_H))
+        .with_theme(theme(Color::transparent(), tint(0.08), tint(0.16), blue()))
+        .with_compact()
+}
+
+/// "0.1 → 0.2", with an arrow the font has.
+pub fn from_to(from: &str, to: &str) -> String {
+    format!("{from} {} {to}", crate::fonts::fa::LONG_ARROW)
+}
+
+/// Room on both sides of a header tab's label.
+pub const TAB_PAD: f64 = 16.0;
+
+/// A header tab: plain words, bold for the open one.
+pub fn tab_button(label: &str, on: bool, font: &Arc<Font>) -> Button {
+    let tint = |a| Color::rgba(0.08, 0.08, 0.08, a);
+    let button = Button::new(label, Arc::clone(font))
+        .with_font_size(BUTTON_FONT)
+        .with_theme(theme(Color::transparent(), tint(0.05), tint(0.1), ink()));
+    let width = tab_width(label, font);
+    let button = button.with_min_size(Size::new(width, SMALL_BUTTON_H));
+    if on {
+        bold(button)
+    } else {
+        button
+    }
+}
+
+pub fn tab_width(label: &str, font: &Arc<Font>) -> f64 {
+    (measure(font, BUTTON_FONT, label) + 2.0 * TAB_PAD).ceil()
 }
 
 /// Square icon-only outlined button. An icon alone does not say what it does, so the tooltip
 /// is required.
 pub fn icon_button(icon: char, tooltip: &str, font: &Arc<Font>) -> Button {
-    Button::new(icon.to_string(), Arc::clone(font))
+    outlined(&icon.to_string(), font)
         .with_tooltip(tooltip)
-        .with_font_size(13.0)
-        .with_theme(ButtonTheme {
-            border_radius: 0.0,
-            ..ButtonTheme::default()
-        })
-        .with_subtle()
-        .with_outlined()
-        .with_active_fn(|| false)
         .with_compact()
-        .with_min_size(Size::new(BUTTON_H + 2.0, BUTTON_H))
+        .with_min_size(Size::new(BUTTON_H, BUTTON_H))
+}
+
+/// One line of text, cut with an ellipsis where the room ends. `None` is the theme's dim text.
+pub fn text_line(
+    font: &Arc<Font>,
+    size: f64,
+    height: f64,
+    text: impl Into<String>,
+    color: Option<Color>,
+) -> Painted {
+    let (font, text) = (Arc::clone(font), text.into());
+    let mut cut: Option<(f64, String)> = None;
+    Painted::new(Size::new(0.0, height), move |ctx, w, h| {
+        if cut.as_ref().is_none_or(|(width, _)| *width != w) {
+            cut = Some((w, elide(&font, size, &text, w)));
+        }
+        let shown = cut.as_ref().map_or("", |(_, t)| t.as_str());
+        ctx.set_fill_color(color.unwrap_or(ctx.visuals().text_dim));
+        text_left(ctx, &font, size, shown, 0.0, h / 2.0);
+    })
+    .stretch()
+}
+
+/// A rounded, bordered panel over the whole of `w` x `h`.
+pub fn panel(ctx: &mut dyn DrawCtx, w: f64, h: f64, radius: f64) {
+    let rule = rule(&ctx.visuals());
+    ctx.set_fill_color(Color::white());
+    ctx.begin_path();
+    ctx.rounded_rect(0.0, 0.0, w, h, radius);
+    ctx.fill();
+    ctx.set_stroke_color(rule);
+    ctx.set_line_width(1.0);
+    ctx.begin_path();
+    ctx.rounded_rect(0.5, 0.5, w - 1.0, h - 1.0, radius);
+    ctx.stroke();
 }
 
 type PaintFn = Box<dyn FnMut(&mut dyn DrawCtx, f64, f64)>;
@@ -316,7 +446,25 @@ mod tests {
     }
 
     #[test]
-    fn caps_spaces_letters() {
-        assert_eq!(caps("ok"), "O\u{2009}K");
+    fn long_text_keeps_the_end_that_matters() {
+        let font = Arc::new(agg_gui::fonts::standard_ui_font());
+        let path = r"C:\Program Files\MatterHackers\PrintFarmStation";
+        let width = 160.0;
+        let start = elide(&font, 13.0, path, width);
+        let end = elide_start(&font, 13.0, path, width);
+        assert!(start.starts_with("C:") && start.ends_with('…'), "{start}");
+        assert!(end.starts_with('…') && end.ends_with("Station"), "{end}");
+        for text in [start, end] {
+            assert!(measure(&font, 13.0, &text) <= width, "{text}");
+        }
+        assert_eq!(elide_start(&font, 13.0, "short", width), "short");
+    }
+
+    #[test]
+    fn light_accents_are_darkened_until_they_can_be_read() {
+        let orange = accent_color((240, 122, 30));
+        let ink = readable(orange);
+        assert!(ink.r < orange.r && ink.r > ink.b, "still orange, darker");
+        assert_eq!(readable(blue()), blue(), "dark enough already");
     }
 }

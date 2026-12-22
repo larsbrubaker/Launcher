@@ -4,8 +4,8 @@
 //! `LAUNCHER_SCREENSHOT=out.png` renders a few frames, saves one and exits (with
 //! `LAUNCHER_OFFLINE=1` it skips the GitHub refresh). `LAUNCHER_HOME` moves the data folder.
 
-// Release builds are a windowed program on Windows: no console window opens beside it.
-#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+// A windowed program on Windows, test builds too: no console window opens beside it.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -27,7 +27,7 @@ fn main() -> Result<(), ShellError> {
     let online = std::env::var_os("LAUNCHER_OFFLINE").is_none();
     let mut config = ShellConfig::new(APP_TITLE)
         .with_logical_size(1440.0, 980.0)
-        .with_min_logical_size(560.0, 420.0)
+        .with_min_logical_size(1000.0, 500.0)
         .with_device_label("rust-apps-launcher")
         .with_icon_rgba(
             launcher::icon::rgba(launcher::icon::WINDOW_SIZE),

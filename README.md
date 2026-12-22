@@ -16,7 +16,7 @@ launcher. Built on [agg-gui](https://github.com/larsbrubaker/agg-gui), like the 
   NativeInstaller setup beside the zip (`<app>-<version>-windows-x86_64-setup.exe`, packed
   with `ni_payload::RUST_APPS_MAGIC`) is preferred: [ni-payload](https://crates.io/crates/ni-payload)
   checks every file's SHA-256 and swaps the new version in all or nothing.
-- **Build & install** is used when an app has no release for this platform yet: the launcher
+- **Build and install** is used when an app has no release for this platform yet: the launcher
   shallow-clones the app and the sibling repositories it needs (agg-gui, agg-rust, …) side by
   side, runs `cargo build --release`, and installs the program. Needs git and Rust.
 - **Update** appears when a newer release is published, or new commits land for an app built
@@ -26,10 +26,11 @@ launcher. Built on [agg-gui](https://github.com/larsbrubaker/agg-gui), like the 
   swaps the new version in beside the running one and restarts (or opens the release page
   when that folder is not writable).
 - Web-only apps and the libraries open their live demos in the browser.
-- **…** on a card: show the install folder, uninstall, rebuild from source, clear the build
-  cache, hide the card.
-- Two views: a grid of cards, or a list laid out as a table (app, status, version, last
-  update, actions). Click a column name to sort by it.
+- **Details** on a card: what the app does, its versions, size and folder, links to its web demo
+  and source, and the lesser actions: show the install folder, uninstall, build from source,
+  clear the build cache, hide the app. If something fails, the reason is there.
+- Two views: a grid of cards, or a list with one line per app. **Updates first** in the
+  toolbar puts apps with an update at the top.
 
 The icon is drawn by `src/icon.rs` (window icon) and written to `assets/icon/` by
 `cargo run --release --example make_icon` (PNGs and `launcher.ico` for the release exe).
@@ -84,10 +85,11 @@ relative path.
 ## Sharing the launcher UI
 
 The MIT-licensed [launcher-kit](crates/launcher-kit/src/lib.rs) workspace member
-owns the native shell layout, toolbar, searchable catalog ordering, card
-components, scrolling grid and list. Implement its `Catalog` trait with a
+owns the native shell layout, toolbar, searchable catalog ordering, the cards,
+the list and the details window. Implement its `Catalog` trait with a
 cloneable handle to your model and pass it to `launcher_kit::build_root`.
-The host supplies the branding, sections, rows, actions and data sources.
+The host supplies the branding, sections and data. For each app it says how the
+app stands and what can be done (`look`), and what the details add (`details`).
 Optional controls such as the update banner are absent until supplied.
 Using the kit alone does not run GitHub checks or install software.
 

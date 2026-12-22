@@ -18,6 +18,7 @@ use crate::install::{self, Job, JobStatus, Method};
 use crate::platform::Os;
 use crate::self_update::{self, SelfUpdate};
 use crate::store::{self, InstallSource, Installed, Paths, Settings, SortMode};
+use launcher_kit::details::Shown;
 
 /// What a finished background refresh brings back.
 struct RefreshResult {
@@ -56,7 +57,8 @@ struct Inner {
     section: Cell<Section>,
     search: RefCell<String>,
     show_hidden: Cell<bool>,
-    expanded: RefCell<Option<String>>,
+    /// The app whose details are open.
+    shown: Shown<AppEntry>,
     generation: Cell<u64>,
     self_update: SelfUpdate,
 }
@@ -92,7 +94,7 @@ impl LauncherState {
             section: Cell::new(Section::Apps),
             search: RefCell::new(String::new()),
             show_hidden: Cell::new(false),
-            expanded: RefCell::new(None),
+            shown: Shown::default(),
             generation: Cell::new(1),
             self_update,
         }));
@@ -339,8 +341,8 @@ impl LauncherState {
         self.0.settings.borrow().hidden.contains(id)
     }
 
-    pub fn is_expanded(&self, id: &str) -> bool {
-        self.0.expanded.borrow().as_deref() == Some(id)
+    pub fn shown(&self) -> &Shown<AppEntry> {
+        &self.0.shown
     }
 
     pub fn notice(&self) -> Option<String> {
@@ -428,7 +430,11 @@ impl LauncherState {
             &self.0.search.borrow(),
             settings.sort,
             |e| [e.name, e.tagline, e.description, e.repo],
-            |e| settings.installed.contains_key(e.id),
+            |e| match settings.installed.get(e.id) {
+                Some(i) if self.update_for(e, i).is_some() => 0,
+                Some(_) => 1,
+                None => 2,
+            },
             |e| cache.repos.get(e.repo).and_then(|i| i.pushed_at.clone()).unwrap_or_default(),
         )
     }
@@ -443,19 +449,9 @@ impl LauncherState {
         settings.hidden.hash(&mut h);
         (settings.sort as u8).hash(&mut h);
         settings.list_view.hash(&mut h);
-        // A list row grows when its "…" actions open, or while it asks to set up build tools.
-        if settings.list_view {
-            self.0.expanded.borrow().hash(&mut h);
-            let mut asking: Vec<(String, usize)> = self
-                .0
-                .pending_setup
-                .borrow()
-                .iter()
-                .map(|(id, steps)| (id.clone(), steps.len()))
-                .collect();
-            asking.sort();
-            asking.hash(&mut h);
-        }
+        // Updates come first, so the order follows them.
+        let updates = self.pending_updates().into_iter().map(|e| e.id);
+        updates.collect::<Vec<_>>().hash(&mut h);
         settings.installed.keys().collect::<Vec<_>>().hash(&mut h);
         self.0.cache.borrow().fetched_at.hash(&mut h);
         h.finish()
@@ -476,9 +472,15 @@ impl LauncherState {
         self.error(entry.id).hash(&mut h);
         self.pending_setup(entry.id).hash(&mut h);
         self.is_running(entry.id).hash(&mut h);
-        self.is_expanded(entry.id).hash(&mut h);
         self.is_hidden(entry.id).hash(&mut h);
-        self.repo_info(entry).map(|i| i.pushed_at).hash(&mut h);
+        let info = self.repo_info(entry);
+        let release = info.as_ref().and_then(|i| i.release.as_ref());
+        release.map(|r| &r.tag).hash(&mut h);
+        info.as_ref().map(|i| &i.pushed_at).hash(&mut h);
+        // Looks at the disk, so only for the one app whose details show it.
+        if self.shown().entry().is_some_and(|e| e.id == entry.id) {
+            self.has_build_cache(entry).hash(&mut h);
+        }
         h.finish()
     }
 
@@ -530,17 +532,6 @@ impl LauncherState {
         self.changed();
     }
 
-    pub fn toggle_expanded(&self, id: &str) {
-        let mut expanded = self.0.expanded.borrow_mut();
-        *expanded = if expanded.as_deref() == Some(id) {
-            None
-        } else {
-            Some(id.to_string())
-        };
-        drop(expanded);
-        self.changed();
-    }
-
     pub fn set_hidden(&self, id: &str, hidden: bool) {
         {
             let mut settings = self.0.settings.borrow_mut();
@@ -550,13 +541,12 @@ impl LauncherState {
                 settings.hidden.remove(id);
             }
         }
-        *self.0.expanded.borrow_mut() = None;
         self.save_settings();
         self.changed();
     }
 
     /// Install or update `id` by `method`. A source build on a machine without the tools it
-    /// needs asks first: the card shows what would be installed until the user answers
+    /// needs asks first: the details show what would be installed until the user answers
     /// ([`confirm_setup`](Self::confirm_setup) or [`decline_setup`](Self::decline_setup)).
     pub fn install(&self, id: &str, method: Method) {
         if method == Method::Source {
@@ -569,7 +559,10 @@ impl LauncherState {
                 Ok(setup) if !setup.is_empty() => {
                     self.0.errors.borrow_mut().remove(id);
                     self.0.pending_setup.borrow_mut().insert(id.to_string(), setup);
-                    *self.0.expanded.borrow_mut() = None;
+                    // The details ask. If another app's are open, this one's card says it waits.
+                    if let (Some(entry), None) = (catalog::find(id), self.shown().entry()) {
+                        self.shown().open(entry);
+                    }
                     self.changed();
                     return;
                 }
@@ -608,7 +601,6 @@ impl LauncherState {
             return;
         }
         self.0.errors.borrow_mut().remove(id);
-        *self.0.expanded.borrow_mut() = None;
         let job = install::start(&self.0.paths, entry, self.repo_info(entry), method, setup);
         self.0.jobs.borrow_mut().insert(id.to_string(), job);
         self.changed();
@@ -672,7 +664,6 @@ impl LauncherState {
                     .insert(id.to_string(), format!("Could not uninstall: {e}"));
             }
         }
-        *self.0.expanded.borrow_mut() = None;
         self.changed();
     }
 
