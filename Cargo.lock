@@ -3326,7 +3326,7 @@ dependencies = [
 
 [[package]]
 name = "rust-apps-launcher"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "agg-gui",
  "agg-gui-shell",

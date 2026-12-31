@@ -320,7 +320,6 @@ pub const CATALOG: &[AppEntry] = &[
         icon: '\u{f1b3}',
         accent: (0x16, 0x8a, 0x8a),
     },
-    // Web only: the desktop build is for working on the game, without sound or tilt.
     AppEntry {
         id: "marbles",
         name: "Marbles",
@@ -329,7 +328,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Roll glass marbles down toy-box courses, alone or with friends, with phones as controllers.",
         repo: "larsbrubaker/marbles",
         demo_url: Some("https://gf.games/play/marbles/"),
-        delivery: Delivery::Web,
+        delivery: native("marbles", &DESKTOP),
         section: Section::Games,
         icon: '\u{f111}',
         accent: (0x2a, 0x7f, 0xb8),
@@ -509,10 +508,12 @@ mod tests {
     }
 
     #[test]
-    fn marbles_plays_in_the_browser() {
+    fn marbles_offers_desktop_and_browser_builds() {
         let entry = find("marbles").unwrap();
+        let build = entry.native().unwrap();
         assert_eq!(entry.section, Section::Games);
-        assert!(entry.native().is_none());
+        assert_eq!(build.bin, "marbles");
+        assert_eq!(build.platforms, &DESKTOP);
         assert_eq!(entry.demo_url, Some("https://gf.games/play/marbles/"));
     }
 
