@@ -2,7 +2,7 @@
 //! with live demos. Built in, so the launcher works offline; what changes over time (latest
 //! release, last push) comes from GitHub at run time ([`crate::github`]).
 //!
-//! Private repositories (Marbles, mattercad-rust) and non-Rust ones (GFG) are left out.
+//! Private repositories (mattercad-rust, GreatFriendsGames) are left out.
 
 use crate::platform::Os;
 
@@ -361,6 +361,33 @@ pub const CATALOG: &[AppEntry] = &[
         icon: '\u{f1b3}',
         accent: (0x16, 0x8a, 0x8a),
     },
+    // Web only: the desktop build is for working on the game, without sound or tilt.
+    AppEntry {
+        id: "marbles",
+        name: "Marbles",
+        name_split: 3,
+        tagline: "Marble racing for one or many",
+        description: "Roll glass marbles down toy-box courses, alone or with friends, with phones as controllers.",
+        repo: "larsbrubaker/marbles",
+        demo_url: Some("https://gf.games/play/marbles/"),
+        delivery: Delivery::Web,
+        section: Section::Apps,
+        icon: '\u{f111}',
+        accent: (0x2a, 0x7f, 0xb8),
+    },
+    AppEntry {
+        id: "funk-foundry",
+        name: "Funk Foundry",
+        name_split: 5,
+        tagline: "Drum machine and synth",
+        description: "Make beats, record clips and arrange songs, with or without an Akai MPD26.",
+        repo: "larsbrubaker/FunkFoundry",
+        demo_url: Some("https://larsbrubaker.github.io/FunkFoundry/"),
+        delivery: native("funk-foundry-native", "funk-foundry", &AGG, &DESKTOP),
+        section: Section::Apps,
+        icon: '\u{f025}',
+        accent: (0xc7, 0x5b, 0x12),
+    },
     // ---- Libraries: live demos and source ----
     AppEntry {
         id: "agg-gui",
@@ -529,6 +556,22 @@ mod tests {
         assert_eq!(build.bin, build.package);
         assert_eq!(build.siblings, &AGG);
         assert_eq!(entry.demo_url, Some("https://larsbrubaker.github.io/Thingi10K/"));
+    }
+
+    #[test]
+    fn marbles_plays_in_the_browser() {
+        let entry = find("marbles").unwrap();
+        assert_eq!(entry.section, Section::Apps);
+        assert!(entry.native().is_none());
+        assert_eq!(entry.demo_url, Some("https://gf.games/play/marbles/"));
+    }
+
+    #[test]
+    fn funk_foundry_offers_a_desktop_build() {
+        let build = find("funk-foundry").unwrap().native().unwrap();
+        assert_eq!(build.package, "funk-foundry-native");
+        assert_eq!(build.bin, "funk-foundry");
+        assert_eq!(build.platforms, &DESKTOP);
     }
 
     #[test]
