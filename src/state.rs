@@ -13,18 +13,15 @@ use std::sync::{Arc, Mutex};
 use crate::catalog::{self, AppEntry, Delivery, Section, CATALOG};
 use crate::fonts::Fonts;
 use crate::github::{self, Cache, RepoInfo};
-use crate::install::toolchain::{self, Setup};
-use crate::install::{self, Job, JobStatus, Method};
+use crate::install::{self, Job, JobStatus};
 use crate::platform::Os;
 use crate::self_update::{self, SelfUpdate};
-use crate::store::{self, InstallSource, Installed, Paths, Settings, SortMode};
+use crate::store::{self, Installed, Paths, Settings, SortMode};
 use launcher_kit::details::Shown;
 
 /// What a finished background refresh brings back.
 struct RefreshResult {
     cache: Cache,
-    /// Newest commit of each source-installed app's default branch, by app id.
-    heads: HashMap<String, String>,
     errors: Vec<String>,
 }
 
@@ -36,9 +33,10 @@ pub enum CardStatus {
     /// A desktop app that doesn't run on this OS.
     Unsupported,
     Checking,
-    NotInstalled { method: Method },
+    /// Not installed; `download` says whether there is one for this system.
+    NotInstalled { download: bool },
     Working(JobStatus),
-    Installed { update: Option<Method> },
+    Installed { update: bool },
 }
 
 struct Inner {
@@ -46,11 +44,8 @@ struct Inner {
     fonts: Fonts,
     settings: RefCell<Settings>,
     cache: RefCell<Cache>,
-    heads: RefCell<HashMap<String, String>>,
     jobs: RefCell<HashMap<String, Job>>,
     errors: RefCell<HashMap<String, String>>,
-    /// Build tools a source install asked to set up, waiting for the user's yes, by app id.
-    pending_setup: RefCell<HashMap<String, Vec<Setup>>>,
     running: RefCell<HashMap<String, Child>>,
     refresh: RefCell<Option<Arc<Mutex<Option<RefreshResult>>>>>,
     notice: RefCell<Option<String>>,
@@ -84,10 +79,8 @@ impl LauncherState {
             fonts,
             settings: RefCell::new(settings),
             cache: RefCell::new(cache),
-            heads: RefCell::new(HashMap::new()),
             jobs: RefCell::new(HashMap::new()),
             errors: RefCell::new(HashMap::new()),
-            pending_setup: RefCell::new(HashMap::new()),
             running: RefCell::new(HashMap::new()),
             refresh: RefCell::new(None),
             notice: RefCell::new(None),
@@ -100,7 +93,7 @@ impl LauncherState {
         }));
         // A cache written before the launcher checked its own release lacks it: refresh.
         let check_self = state.0.self_update.enabled() && launcher_release.is_none();
-        if online && (stale || check_self || state.has_source_installs()) {
+        if online && (stale || check_self) {
             state.refresh();
         }
         state
@@ -132,15 +125,6 @@ impl LauncherState {
 
     // ------------------------------------------------------------------ background work
 
-    fn has_source_installs(&self) -> bool {
-        self.0
-            .settings
-            .borrow()
-            .installed
-            .values()
-            .any(|i| i.source == InstallSource::Source)
-    }
-
     /// Re-read every repository from GitHub in the background.
     pub fn refresh(&self) {
         if self.is_refreshing() {
@@ -148,15 +132,6 @@ impl LauncherState {
         }
         let slot = Arc::new(Mutex::new(None));
         *self.0.refresh.borrow_mut() = Some(Arc::clone(&slot));
-        let source_installs: Vec<(String, String)> = self
-            .0
-            .settings
-            .borrow()
-            .installed
-            .iter()
-            .filter(|(_, i)| i.source == InstallSource::Source)
-            .filter_map(|(id, _)| catalog::find(id).map(|e| (id.clone(), e.repo.to_string())))
-            .collect();
         let check_self = self.0.self_update.enabled();
         std::thread::spawn(move || {
             let agent = github::agent();
@@ -203,17 +178,9 @@ impl LauncherState {
                     errors.push(e);
                 }
             }
-            let mut heads = HashMap::new();
-            for (id, repo) in source_installs {
-                let branch = cache.repos.get(&repo).and_then(|i| i.default_branch.clone());
-                if let Some(head) = github::remote_head(&repo, branch.as_deref()) {
-                    heads.insert(id, head);
-                }
-            }
             if let Ok(mut s) = slot.lock() {
                 *s = Some(RefreshResult {
                     cache,
-                    heads,
                     errors,
                 });
             }
@@ -255,7 +222,6 @@ impl LauncherState {
                     .self_update
                     .set_release(launcher.and_then(|i| i.release.as_ref()));
             }
-            self.0.heads.borrow_mut().extend(result.heads);
             match result.errors.first() {
                 Some(e) => self.set_notice(format!("Couldn't refresh from GitHub: {e}")),
                 None => *self.0.notice.borrow_mut() = None,
@@ -277,9 +243,6 @@ impl LauncherState {
             match outcome {
                 Ok(installed) => {
                     self.0.errors.borrow_mut().remove(&id);
-                    if installed.source == InstallSource::Source {
-                        self.0.heads.borrow_mut().insert(id.clone(), installed.revision.clone());
-                    }
                     self.0.settings.borrow_mut().installed.insert(id, installed);
                     self.save_settings();
                 }
@@ -328,11 +291,6 @@ impl LauncherState {
         self.0.errors.borrow().get(id).cloned()
     }
 
-    /// The build tools `id`'s source install would set up, while it waits for the user.
-    pub fn pending_setup(&self, id: &str) -> Option<Vec<Setup>> {
-        self.0.pending_setup.borrow().get(id).cloned()
-    }
-
     pub fn is_running(&self, id: &str) -> bool {
         self.0.running.borrow().contains_key(id)
     }
@@ -354,22 +312,12 @@ impl LauncherState {
         self.changed();
     }
 
-    /// Which update, if any, an installed app has waiting.
-    pub fn update_for(&self, entry: &AppEntry, installed: &Installed) -> Option<Method> {
+    /// Whether an installed app's latest release is another one with a download for this
+    /// system. That includes a copy an older launcher built from source: it has no tag.
+    pub fn update_for(&self, entry: &AppEntry, installed: &Installed) -> bool {
         let info = self.repo_info(entry);
-        let method = install::preferred_method(info.as_ref());
-        match (installed.source, method) {
-            (_, Method::Release) => {
-                let tag = info.and_then(|i| i.release).map(|r| r.tag)?;
-                (tag != installed.revision).then_some(Method::Release)
-            }
-            (InstallSource::Source, Method::Source) => {
-                let head = self.0.heads.borrow().get(entry.id).cloned()?;
-                (head != installed.revision).then_some(Method::Source)
-            }
-            // Installed from a release that has since lost this platform's asset: keep it.
-            (InstallSource::Release, Method::Source) => None,
-        }
+        let tag = info.as_ref().and_then(|i| i.release.as_ref()).map(|r| &r.tag);
+        install::has_download(info.as_ref()) && tag != Some(&installed.revision)
     }
 
     pub fn status(&self, entry: &AppEntry) -> CardStatus {
@@ -387,11 +335,11 @@ impl LauncherState {
                 update: self.update_for(entry, &installed),
             },
             None => {
-                let method = install::preferred_method(self.repo_info(entry).as_ref());
-                if method == Method::Source && self.is_refreshing() {
+                let download = install::has_download(self.repo_info(entry).as_ref());
+                if !download && self.is_refreshing() {
                     CardStatus::Checking
                 } else {
-                    CardStatus::NotInstalled { method }
+                    CardStatus::NotInstalled { download }
                 }
             }
         }
@@ -404,7 +352,7 @@ impl LauncherState {
             .filter(|e| self.job(e.id).is_none())
             .filter(|e| {
                 self.installed(e.id)
-                    .is_some_and(|i| self.update_for(e, &i).is_some())
+                    .is_some_and(|i| self.update_for(e, &i))
             })
             .collect()
     }
@@ -431,7 +379,7 @@ impl LauncherState {
             settings.sort,
             |e| [e.name, e.tagline, e.description, e.repo],
             |e| match settings.installed.get(e.id) {
-                Some(i) if self.update_for(e, i).is_some() => 0,
+                Some(i) if self.update_for(e, i) => 0,
                 Some(_) => 1,
                 None => 2,
             },
@@ -473,24 +421,19 @@ impl LauncherState {
         let status = self.status(entry);
         std::mem::discriminant(&status).hash(&mut h);
         if let CardStatus::Installed { update } = &status {
-            update.map(|m| m == Method::Release).hash(&mut h);
+            update.hash(&mut h);
         }
-        if let CardStatus::NotInstalled { method } = &status {
-            (*method == Method::Release).hash(&mut h);
+        if let CardStatus::NotInstalled { download } = &status {
+            download.hash(&mut h);
         }
         self.installed(entry.id).map(|i| i.revision).hash(&mut h);
         self.error(entry.id).hash(&mut h);
-        self.pending_setup(entry.id).hash(&mut h);
         self.is_running(entry.id).hash(&mut h);
         self.is_hidden(entry.id).hash(&mut h);
         let info = self.repo_info(entry);
         let release = info.as_ref().and_then(|i| i.release.as_ref());
         release.map(|r| &r.tag).hash(&mut h);
         info.as_ref().map(|i| &i.pushed_at).hash(&mut h);
-        // Looks at the disk, so only for the one app whose details show it.
-        if self.shown().entry().is_some_and(|e| e.id == entry.id) {
-            self.has_build_cache(entry).hash(&mut h);
-        }
         h.finish()
     }
 
@@ -555,47 +498,8 @@ impl LauncherState {
         self.changed();
     }
 
-    /// Install or update `id` by `method`. A source build on a machine without the tools it
-    /// needs asks first: the details show what would be installed until the user answers
-    /// ([`confirm_setup`](Self::confirm_setup) or [`decline_setup`](Self::decline_setup)).
-    pub fn install(&self, id: &str, method: Method) {
-        if method == Method::Source {
-            match toolchain::missing() {
-                Err(e) => {
-                    self.0.errors.borrow_mut().insert(id.to_string(), e);
-                    self.changed();
-                    return;
-                }
-                Ok(setup) if !setup.is_empty() => {
-                    self.0.errors.borrow_mut().remove(id);
-                    self.0.pending_setup.borrow_mut().insert(id.to_string(), setup);
-                    // The details ask. If another app's are open, this one's card says it waits.
-                    if let (Some(entry), None) = (catalog::find(id), self.shown().entry()) {
-                        self.shown().open(entry);
-                    }
-                    self.changed();
-                    return;
-                }
-                Ok(_) => {}
-            }
-        }
-        self.start_job(id, method, Vec::new());
-    }
-
-    /// The user agreed to set up the build tools: install them, then build `id`.
-    pub fn confirm_setup(&self, id: &str) {
-        let setup = self.0.pending_setup.borrow_mut().remove(id);
-        if let Some(setup) = setup {
-            self.start_job(id, Method::Source, setup);
-        }
-    }
-
-    pub fn decline_setup(&self, id: &str) {
-        self.0.pending_setup.borrow_mut().remove(id);
-        self.changed();
-    }
-
-    fn start_job(&self, id: &str, method: Method, setup: Vec<Setup>) {
+    /// Install `id`, or update it, from its latest release.
+    pub fn install(&self, id: &str) {
         let Some(entry) = catalog::find(id) else {
             return;
         };
@@ -611,18 +515,14 @@ impl LauncherState {
             return;
         }
         self.0.errors.borrow_mut().remove(id);
-        let job = install::start(&self.0.paths, entry, self.repo_info(entry), method, setup);
+        let job = install::start(&self.0.paths, entry, self.repo_info(entry));
         self.0.jobs.borrow_mut().insert(id.to_string(), job);
         self.changed();
     }
 
     pub fn update_all(&self) {
         for entry in self.pending_updates() {
-            if let Some(installed) = self.installed(entry.id) {
-                if let Some(method) = self.update_for(entry, &installed) {
-                    self.install(entry.id, method);
-                }
-            }
+            self.install(entry.id);
         }
     }
 
@@ -675,19 +575,6 @@ impl LauncherState {
             }
         }
         self.changed();
-    }
-
-    pub fn clear_build_cache(&self, id: &str) {
-        if let Some(entry) = catalog::find(id) {
-            match install::source::clear_build_cache(&self.0.paths, entry) {
-                Ok(()) => self.set_notice(format!("Removed the {} build cache", entry.name)),
-                Err(e) => self.set_notice(format!("Could not remove the build cache: {e}")),
-            }
-        }
-    }
-
-    pub fn has_build_cache(&self, entry: &AppEntry) -> bool {
-        self.0.paths.checkout_dir(entry.repo).exists()
     }
 
     /// Show the install folder in the file manager.

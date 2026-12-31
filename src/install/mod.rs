@@ -4,16 +4,10 @@
 //! and the worker wakes the window with `signal_async_state_change` as it goes.
 //!
 //! - [`release`]: download this platform's asset from the latest GitHub Release and unpack it.
-//! - [`source`]: clone (or refresh) the app and its sibling repositories, `cargo build
-//!   --release`, and copy the program out.
 //! - [`archive`]: unpack `.zip` and `.tar.gz` safely.
-//! - [`toolchain`]: find git and cargo where their installers put them, and install what a
-//!   source build lacks (Rust, Apple's Command Line Tools) once the user agrees.
 
 pub mod archive;
 pub mod release;
-pub mod source;
-pub mod toolchain;
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
@@ -29,7 +23,7 @@ use crate::store::{Installed, Paths};
 /// What an install job is doing, shared between the worker and the UI.
 #[derive(Clone, Debug, Default)]
 pub struct JobStatus {
-    /// One line for the card: "Downloading 12.4 / 40.1 MB", "Building 120/310".
+    /// One line for the card: "Downloading 12.4 / 40.1 MB".
     pub phase: String,
     /// Progress 0..=1 when known.
     pub fraction: Option<f64>,
@@ -42,8 +36,6 @@ pub struct JobStatus {
 pub struct Job {
     pub status: Arc<Mutex<JobStatus>>,
     cancel: Arc<AtomicBool>,
-    /// The external process the job is waiting on (git or cargo), so Cancel can stop it.
-    child: Arc<Mutex<Option<Child>>>,
 }
 
 impl Job {
@@ -53,19 +45,13 @@ impl Job {
 
     pub fn cancel(&self) {
         self.cancel.store(true, Ordering::SeqCst);
-        if let Ok(mut child) = self.child.lock() {
-            if let Some(child) = child.as_mut() {
-                let _ = child.kill();
-            }
-        }
     }
 }
 
-/// The worker's handle on its job: report progress, check for cancel, run processes.
+/// The worker's handle on its job: report progress, check for cancel.
 pub struct Reporter {
     status: Arc<Mutex<JobStatus>>,
     cancel: Arc<AtomicBool>,
-    child: Arc<Mutex<Option<Child>>>,
     last_wake: Instant,
 }
 
@@ -76,7 +62,6 @@ impl Reporter {
         Reporter {
             status: Arc::new(Mutex::new(JobStatus::default())),
             cancel: Arc::new(AtomicBool::new(false)),
-            child: Arc::new(Mutex::new(None)),
             last_wake: Instant::now(),
         }
     }
@@ -105,71 +90,19 @@ impl Reporter {
         }
     }
 
-    /// Hand a spawned process to the job so Cancel can kill it.
-    pub fn track(&self, child: Child) {
-        if let Ok(mut slot) = self.child.lock() {
-            *slot = Some(child);
-        }
-        if self.cancelled() {
-            self.kill_tracked();
-        }
-    }
-
-    /// Wait for the tracked process; `Ok(true)` when it exited successfully.
-    pub fn wait_tracked(&self) -> Result<bool, String> {
-        loop {
-            {
-                let mut slot = self.child.lock().map_err(|e| e.to_string())?;
-                match slot.as_mut() {
-                    None => return Ok(false),
-                    Some(child) => {
-                        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-                            *slot = None;
-                            self.check_cancel()?;
-                            return Ok(status.success());
-                        }
-                    }
-                }
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-    }
-
-    fn kill_tracked(&self) {
-        if let Ok(mut slot) = self.child.lock() {
-            if let Some(child) = slot.as_mut() {
-                let _ = child.kill();
-            }
-        }
-    }
 }
 
-/// How an install is done.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Method {
-    /// Download this platform's asset from the latest release.
-    Release,
-    /// Build from the default branch with git and cargo.
-    Source,
+/// Whether the latest release has a download for this machine.
+pub fn has_download(info: Option<&RepoInfo>) -> bool {
+    let release = info.and_then(|i| i.release.as_ref());
+    release.is_some_and(|r| release::pick_asset(r).is_some())
 }
 
-/// The method an install of `entry` would use on this machine: the release asset when the
-/// latest release has one, else a source build.
-pub fn preferred_method(info: Option<&RepoInfo>) -> Method {
-    match info.and_then(|i| i.release.as_ref()) {
-        Some(release) if release::pick_asset(release).is_some() => Method::Release,
-        _ => Method::Source,
-    }
-}
-
-/// Start installing (or updating) `entry` on a worker thread, first setting up the build
-/// tools in `setup` (which the user agreed to; empty for a release install).
+/// Start installing (or updating) `entry` from its latest release, on a worker thread.
 pub fn start(
     paths: &Paths,
     entry: &'static AppEntry,
     info: Option<RepoInfo>,
-    method: Method,
-    setup: Vec<toolchain::Setup>,
 ) -> Job {
     let job = Job {
         status: Arc::new(Mutex::new(JobStatus {
@@ -177,42 +110,22 @@ pub fn start(
             ..JobStatus::default()
         })),
         cancel: Arc::new(AtomicBool::new(false)),
-        child: Arc::new(Mutex::new(None)),
     };
     let mut reporter = Reporter {
         status: Arc::clone(&job.status),
         cancel: Arc::clone(&job.cancel),
-        child: Arc::clone(&job.child),
         last_wake: Instant::now(),
     };
     let paths = paths.clone();
     let status = Arc::clone(&job.status);
     std::thread::spawn(move || {
-        let outcome = toolchain::run_setup(&paths, &setup, &mut reporter).and_then(|()| {
-            match method {
-                Method::Release => release::install(&paths, entry, info.as_ref(), &mut reporter),
-                Method::Source => source::install(&paths, entry, info.as_ref(), &mut reporter),
-            }
-        });
+        let outcome = release::install(&paths, entry, info.as_ref(), &mut reporter);
         if let Ok(mut s) = status.lock() {
             s.outcome = Some(outcome);
         }
         agg_gui::animation::signal_async_state_change();
     });
     job
-}
-
-/// A `Command` for a helper program that never flashes a console window on Windows.
-pub fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
-    #[allow(unused_mut)]
-    let mut cmd = Command::new(program);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-    cmd
 }
 
 /// Start an installed program, detached from the launcher. Returns the child when the

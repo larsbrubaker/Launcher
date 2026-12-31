@@ -36,26 +36,19 @@ impl Section {
 /// How an entry is installed and started.
 #[derive(Clone, Copy, Debug)]
 pub enum Delivery {
-    /// A desktop program: installed from a GitHub Release asset for this platform when one
-    /// exists, otherwise built from source with git and cargo.
+    /// A desktop program, installed from its latest GitHub Release. Only the downloads there
+    /// are ever installed: an app without one for this system offers its web demo alone.
     Native(NativeBuild),
     /// Runs only in the browser (its live demo).
     Web,
 }
 
-/// How to build a native app from source.
+/// A desktop app's downloads.
 #[derive(Clone, Copy, Debug)]
 pub struct NativeBuild {
-    /// Cargo workspace relative to the checkout root.
-    pub workspace: &'static str,
-    /// Cargo package that produces the program (`cargo build -p`).
-    pub package: &'static str,
-    /// Name of the binary that package builds (without `.exe`).
+    /// The program's name, without `.exe`.
     pub bin: &'static str,
-    /// Repositories (owner/name) the app's Cargo.toml reaches by relative path, cloned beside
-    /// it as in the rust-apps superproject. agg-gui and its own siblings come first.
-    pub siblings: &'static [&'static str],
-    /// Desktop systems the app runs on today.
+    /// The systems it is released for.
     pub platforms: &'static [Os],
 }
 
@@ -110,42 +103,11 @@ impl AppEntry {
     }
 }
 
-/// agg-gui and the siblings its own Cargo.toml reaches by path.
-const AGG: [&str; 3] = [
-    "larsbrubaker/agg-gui",
-    "larsbrubaker/agg-rust",
-    "larsbrubaker/tess2-rust",
-];
-const AGG_BOX2D: [&str; 4] = [
-    "larsbrubaker/agg-gui",
-    "larsbrubaker/agg-rust",
-    "larsbrubaker/tess2-rust",
-    "larsbrubaker/box2d-rust",
-];
-const AGG_GEOMETRY: [&str; 5] = [
-    "larsbrubaker/agg-gui",
-    "larsbrubaker/agg-rust",
-    "larsbrubaker/tess2-rust",
-    "larsbrubaker/clipper2-rust",
-    "larsbrubaker/manifold-rust",
-];
-
 const DESKTOP: [Os; 3] = [Os::Windows, Os::MacOs, Os::Linux];
 const MAC_ONLY: [Os; 1] = [Os::MacOs];
 
-const fn native(
-    package: &'static str,
-    bin: &'static str,
-    siblings: &'static [&'static str],
-    platforms: &'static [Os],
-) -> Delivery {
-    Delivery::Native(NativeBuild {
-        workspace: "",
-        package,
-        bin,
-        siblings,
-        platforms,
-    })
+const fn native(bin: &'static str, platforms: &'static [Os]) -> Delivery {
+    Delivery::Native(NativeBuild { bin, platforms })
 }
 
 /// Every entry, apps first.
@@ -158,13 +120,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Explore Box3D scenes, grab objects and step through contacts in a 3D viewport.",
         repo: "larsbrubaker/box3d-rust",
         demo_url: Some("https://larsbrubaker.github.io/box3d-rust/"),
-        delivery: Delivery::Native(NativeBuild {
-            workspace: "demo/native",
-            package: "box3d-native",
-            bin: "box3d-native",
-            siblings: &AGG,
-            platforms: &DESKTOP,
-        }),
+        delivery: native("box3d-native", &DESKTOP),
         section: Section::Apps,
         icon: '\u{f1b3}',
         accent: (0x00, 0x77, 0x6f),
@@ -177,13 +133,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Explore Box2D scenes, drag bodies and inspect contacts frame by frame.",
         repo: "larsbrubaker/box2d-rust",
         demo_url: Some("https://larsbrubaker.github.io/box2d-rust/"),
-        delivery: Delivery::Native(NativeBuild {
-            workspace: "demo/native",
-            package: "box2d-native",
-            bin: "box2d-native",
-            siblings: &AGG,
-            platforms: &DESKTOP,
-        }),
+        delivery: native("box2d-native", &DESKTOP),
         section: Section::Apps,
         icon: '\u{f096}',
         accent: (0xd9, 0x8a, 0x1c),
@@ -196,7 +146,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "A tabbed notepad for code and Markdown with a folder sidebar.",
         repo: "larsbrubaker/Notewell",
         demo_url: Some("https://larsbrubaker.github.io/Notewell/"),
-        delivery: native("notewell-native", "notewell", &AGG, &DESKTOP),
+        delivery: native("notewell", &DESKTOP),
         section: Section::Apps,
         icon: '\u{f0f6}',
         accent: (0x2b, 0x6c, 0xd9),
@@ -209,7 +159,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Processes, performance graphs and system information for every desktop.",
         repo: "larsbrubaker/TaskManager",
         demo_url: None,
-        delivery: native("taskmanager-native", "taskmanager", &AGG, &DESKTOP),
+        delivery: native("taskmanager", &DESKTOP),
         section: Section::Apps,
         icon: '\u{f0e4}',
         accent: (0x1f, 0x9d, 0x6b),
@@ -222,7 +172,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "See what fills your drives as a fast, zoomable treemap.",
         repo: "larsbrubaker/HDTreeMap",
         demo_url: Some("https://larsbrubaker.github.io/HDTreeMap/"),
-        delivery: native("hdtreemap-native", "hdtreemap", &AGG, &DESKTOP),
+        delivery: native("hdtreemap", &DESKTOP),
         section: Section::Apps,
         icon: '\u{f00a}',
         accent: (0xe0, 0x7a, 0x1f),
@@ -235,7 +185,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Build 3D models from a visual graph of operations.",
         repo: "larsbrubaker/atomartist",
         demo_url: Some("https://larsbrubaker.github.io/atomartist/"),
-        delivery: native("demo-native", "atomartist", &AGG_GEOMETRY, &DESKTOP),
+        delivery: native("atomartist", &DESKTOP),
         section: Section::Apps,
         icon: '\u{f1b2}',
         accent: (0x7b, 0x4d, 0xd6),
@@ -248,7 +198,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Structure-from-Motion and Multi-View Stereo, a pure Rust port of COLMAP.",
         repo: "larsbrubaker/colmap-rust",
         demo_url: Some("https://larsbrubaker.github.io/colmap-rust/"),
-        delivery: native("colmap-native", "colmap-rust", &AGG, &DESKTOP),
+        delivery: native("colmap-rust", &DESKTOP),
         section: Section::Apps,
         icon: '\u{f083}',
         accent: (0x3a, 0x86, 0x9e),
@@ -261,7 +211,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Practise reading sheet music against a keyboard, note by note.",
         repo: "larsbrubaker/KeyInSight",
         demo_url: Some("https://larsbrubaker.github.io/KeyInSight/"),
-        delivery: native("keyinsight-native", "keyinsight-native", &AGG, &DESKTOP),
+        delivery: native("keyinsight-native", &DESKTOP),
         section: Section::Apps,
         icon: '\u{f001}',
         accent: (0xc2, 0x3b, 0x6e),
@@ -274,12 +224,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Stars, planets, the Sun, the Moon and constellations where you point.",
         repo: "larsbrubaker/instant-astronomer",
         demo_url: Some("https://larsbrubaker.github.io/instant-astronomer/"),
-        delivery: native(
-            "instant-astronomer-native",
-            "instant-astronomer-native",
-            &AGG,
-            &DESKTOP,
-        ),
+        delivery: native("instant-astronomer-native", &DESKTOP),
         section: Section::Apps,
         icon: '\u{f005}',
         accent: (0x24, 0x3b, 0x8f),
@@ -292,7 +237,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Freeze the screen on a hotkey to capture menus, tooltips and the cursor.",
         repo: "larsbrubaker/ScreenSnap",
         demo_url: None,
-        delivery: native("screensnap-native", "screensnap", &AGG, &MAC_ONLY),
+        delivery: native("screensnap", &MAC_ONLY),
         section: Section::Apps,
         icon: '\u{f030}',
         accent: (0x4a, 0x55, 0x68),
@@ -305,7 +250,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Trap the viruses in bubbles before they get away.",
         repo: "larsbrubaker/antidote",
         demo_url: Some("https://larsbrubaker.github.io/antidote/"),
-        delivery: native("antidote-native", "antidote-native", &AGG_BOX2D, &DESKTOP),
+        delivery: native("antidote-native", &DESKTOP),
         section: Section::Games,
         icon: '\u{f0c3}',
         accent: (0x2e, 0xa0, 0x43),
@@ -318,7 +263,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Choose More Games to explore Marlin Eller's collection.",
         repo: "larsbrubaker/solitaire",
         demo_url: Some("https://larsbrubaker.github.io/solitaire/"),
-        delivery: native("solitaire-native", "solitaire-native", &AGG, &DESKTOP),
+        delivery: native("solitaire-native", &DESKTOP),
         section: Section::Games,
         icon: '\u{f004}',
         accent: (0xc6, 0x28, 0x28),
@@ -331,7 +276,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "The Win95 asteroids game, rebuilt in Rust.",
         repo: "larsbrubaker/AstroRock",
         demo_url: Some("https://larsbrubaker.github.io/AstroRock/"),
-        delivery: native("astrorock-native", "astrorock-native", &AGG, &DESKTOP),
+        delivery: native("astrorock-native", &DESKTOP),
         section: Section::Games,
         icon: '\u{f135}',
         accent: (0x5b, 0x3c, 0x88),
@@ -344,7 +289,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Stack the critters as high as you can without toppling the tower.",
         repo: "larsbrubaker/Critters",
         demo_url: Some("https://larsbrubaker.github.io/Critters/"),
-        delivery: native("critters-native", "critters-native", &AGG_BOX2D, &DESKTOP),
+        delivery: native("critters-native", &DESKTOP),
         section: Section::Games,
         icon: '\u{f1b0}',
         accent: (0xd9, 0x8a, 0x1c),
@@ -357,7 +302,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "The classic 7-minute workout with animated exercises and a history calendar.",
         repo: "larsbrubaker/7-minute-workout",
         demo_url: Some("https://larsbrubaker.github.io/7-minute-workout/"),
-        delivery: native("workout-native", "workout", &AGG, &DESKTOP),
+        delivery: native("workout", &DESKTOP),
         section: Section::Apps,
         icon: '\u{f21e}',
         accent: (0xe0, 0x45, 0x3a),
@@ -370,13 +315,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Search 10,000 Thingiverse models with their mesh-quality metadata.",
         repo: "larsbrubaker/Thingi10K",
         demo_url: Some("https://larsbrubaker.github.io/Thingi10K/"),
-        delivery: Delivery::Native(NativeBuild {
-            workspace: "viewer",
-            package: "thingi10k-native",
-            bin: "thingi10k-native",
-            siblings: &AGG,
-            platforms: &DESKTOP,
-        }),
+        delivery: native("thingi10k-native", &DESKTOP),
         section: Section::Apps,
         icon: '\u{f1b3}',
         accent: (0x16, 0x8a, 0x8a),
@@ -403,7 +342,7 @@ pub const CATALOG: &[AppEntry] = &[
         description: "Make beats, record clips and arrange songs, with or without an Akai MPD26.",
         repo: "larsbrubaker/FunkFoundry",
         demo_url: Some("https://larsbrubaker.github.io/FunkFoundry/"),
-        delivery: native("funk-foundry-native", "funk-foundry", &AGG, &DESKTOP),
+        delivery: native("funk-foundry", &DESKTOP),
         section: Section::Apps,
         icon: '\u{f025}',
         accent: (0xc7, 0x5b, 0x12),
@@ -535,11 +474,10 @@ mod tests {
     }
 
     #[test]
-    fn studio_builds_in_the_nested_demo_workspace() {
+    fn box3d_studio_offers_desktop_and_browser_builds() {
         let entry = find("box3d-rust").unwrap();
         let build = entry.native().unwrap();
         assert_eq!(entry.section, Section::Apps);
-        assert_eq!(build.workspace, "demo/native");
         assert_eq!(build.bin, "box3d-native");
         assert!(entry.demo_url.is_some());
     }
@@ -549,10 +487,7 @@ mod tests {
         let entry = find("box2d-rust").unwrap();
         let build = entry.native().unwrap();
         assert_eq!(entry.section, Section::Apps);
-        assert_eq!(build.workspace, "demo/native");
-        assert_eq!(build.package, "box2d-native");
         assert_eq!(build.bin, "box2d-native");
-        assert_eq!(build.siblings, &AGG);
         assert_eq!(entry.demo_url, Some("https://larsbrubaker.github.io/box2d-rust/"));
     }
 
@@ -560,9 +495,7 @@ mod tests {
     fn workout_offers_desktop_and_browser_builds() {
         let entry = find("7-minute-workout").unwrap();
         let build = entry.native().unwrap();
-        assert_eq!(build.package, "workout-native");
         assert_eq!(build.bin, "workout");
-        assert_eq!(build.siblings, &AGG);
         assert_eq!(build.platforms, &DESKTOP);
         assert_eq!(entry.demo_url, Some("https://larsbrubaker.github.io/7-minute-workout/"));
     }
@@ -571,10 +504,7 @@ mod tests {
     fn thingi10k_offers_desktop_and_browser_builds() {
         let entry = find("thingi10k").unwrap();
         let build = entry.native().unwrap();
-        assert_eq!(build.workspace, "viewer");
-        assert_eq!(build.package, "thingi10k-native");
-        assert_eq!(build.bin, build.package);
-        assert_eq!(build.siblings, &AGG);
+        assert_eq!(build.bin, "thingi10k-native");
         assert_eq!(entry.demo_url, Some("https://larsbrubaker.github.io/Thingi10K/"));
     }
 
@@ -589,17 +519,15 @@ mod tests {
     #[test]
     fn funk_foundry_offers_a_desktop_build() {
         let build = find("funk-foundry").unwrap().native().unwrap();
-        assert_eq!(build.package, "funk-foundry-native");
         assert_eq!(build.bin, "funk-foundry");
         assert_eq!(build.platforms, &DESKTOP);
     }
 
     #[test]
-    fn native_apps_build_with_agg_gui_first() {
+    fn native_apps_name_their_systems() {
         for entry in CATALOG {
             if let Some(build) = entry.native() {
-                assert_eq!(build.siblings[0], "larsbrubaker/agg-gui", "{}", entry.id);
-                assert!(!build.platforms.is_empty(), "{}", entry.id);
+                        assert!(!build.platforms.is_empty(), "{}", entry.id);
             }
         }
     }

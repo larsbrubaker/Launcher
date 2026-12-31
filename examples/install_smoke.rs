@@ -1,5 +1,5 @@
-//! Headless end-to-end check: refresh from GitHub, then install one app (by release or
-//! source, whichever the launcher would pick) into `LAUNCHER_HOME`, printing progress.
+//! Headless end-to-end check: refresh from GitHub, then install one app
+//! from its latest release into `LAUNCHER_HOME`, printing progress.
 //!
 //! `cargo run --example install_smoke -- hdtreemap`
 use std::time::{Duration, Instant};
@@ -21,13 +21,12 @@ fn main() {
     }
     let entry = launcher::catalog::find(&id).expect("unknown id");
     println!("repo info: {:?}", state.repo_info(entry).map(|i| (i.pushed_at, i.release.map(|r| r.tag))));
-    let method = match state.status(entry) {
-        CardStatus::NotInstalled { method } => method,
-        CardStatus::Installed { update: Some(m) } => m,
+    match state.status(entry) {
+        CardStatus::NotInstalled { download: true } | CardStatus::Installed { update: true } => {}
         other => panic!("nothing to install: {other:?}"),
-    };
-    println!("installing {id} by {method:?}");
-    state.install(&id, method);
+    }
+    println!("installing {id}");
+    state.install(&id);
     let start = Instant::now();
     let mut last = String::new();
     while let Some(job) = state.job(&id) {

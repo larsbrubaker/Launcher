@@ -7,7 +7,7 @@ pub use launcher_kit::{build_root, grid, kit};
 
 use crate::{
     catalog::{AppEntry, Section},
-    install::{release::pick_asset, Method},
+    install::release::pick_asset,
     platform::Os,
     state::{CardStatus, LauncherState},
     store::{program_path, InstallSource, SortMode},
@@ -42,20 +42,18 @@ impl LauncherState {
     }
 
     fn state_text(&self, e: &AppEntry, status: &CardStatus) -> (String, Tone) {
-        if self.pending_setup(e.id).is_some() {
-            return ("Needs build tools. See Details.".into(), Tone::Offer);
-        }
         if self.error(e.id).is_some() && !matches!(status, CardStatus::Working(_)) {
             return ("That didn't work. Details says why.".into(), Tone::Problem);
         }
         let installed = self.installed(e.id);
         let text = match (status, &installed) {
-            (CardStatus::Installed { update: Some(_) }, Some(i)) => {
+            (CardStatus::Installed { update: true }, Some(i)) => {
                 let text = match self.latest(e) {
                     Some(l) if l != i.version => {
                         format!("Update ready · {}", kit::from_to(&i.version, &l))
                     }
-                    _ => format!("Update ready · {} has new commits", i.version),
+                    // A copy built from source before downloads, of the same version.
+                    _ => "Update ready · the download".into(),
                 };
                 return (text, Tone::Offer);
             }
@@ -65,10 +63,10 @@ impl LauncherState {
                 format!("Running · {}", i.version)
             }
             (CardStatus::Installed { .. }, Some(i)) => format!("Installed · {}", i.version),
-            (CardStatus::NotInstalled { method }, _) => match (method, self.latest(e)) {
-                (Method::Source, _) => "Not installed · builds from source".into(),
-                (_, Some(l)) => format!("Not installed · {l}"),
-                (_, None) => "Not installed".into(),
+            (CardStatus::NotInstalled { download: false }, _) => "No download yet".into(),
+            (CardStatus::NotInstalled { .. }, _) => match self.latest(e) {
+                Some(l) => format!("Not installed · {l}"),
+                None => "Not installed".into(),
             },
             (CardStatus::Unsupported, _) => {
                 let platforms = e.native().map(|b| b.platforms).unwrap_or(&[]);
@@ -88,24 +86,18 @@ impl LauncherState {
         match status {
             CardStatus::Checking => vec![],
             CardStatus::Working(_) => vec![self.act("Cancel", move |s| s.cancel(id))],
-            CardStatus::NotInstalled { method } => {
-                let method = *method;
-                let label = match method {
-                    Method::Release => "Install",
-                    Method::Source => "Build and install",
-                };
-                let install = self.main_act(label, move |s| s.install(id, method));
+            CardStatus::NotInstalled { download } => {
+                let install = || self.main_act("Install", move |s| s.install(id));
                 demo("Try in browser")
                     .into_iter()
-                    .chain([install])
+                    .chain(download.then(install))
                     .collect()
             }
             CardStatus::Installed { update } => {
                 let mut actions = vec![self.act("Open", move |s| s.open(id))];
-                if let Some(method) = *update {
-                    let version = self.latest(e).filter(|_| method == Method::Release);
-                    let label = version.map_or("Update".into(), |v| format!("Update to {v}"));
-                    actions.push(self.main_act(label, move |s| s.install(id, method)));
+                if *update {
+                    let label = self.latest(e).map_or("Update".into(), |v| format!("Update to {v}"));
+                    actions.push(self.main_act(label, move |s| s.install(id)));
                 }
                 actions
             }
@@ -120,18 +112,6 @@ impl LauncherState {
     /// What needs the user's attention about `e`: a question, or why something failed.
     fn notice_for(&self, e: &AppEntry) -> Option<Notice> {
         let id = e.id;
-        if let Some(setup) = self.pending_setup(id) {
-            let steps = setup.iter().map(|step| step.describe());
-            return Some(Notice {
-                title: format!("Building {} needs some tools first", e.name),
-                text: steps.collect::<Vec<_>>().join("\n"),
-                tone: Tone::Offer,
-                actions: vec![
-                    self.main_act("Install tools and build", move |s| s.confirm_setup(id)),
-                    self.act("Not now", move |s| s.decline_setup(id)),
-                ],
-            });
-        }
         Some(Notice {
             title: "That didn't work".into(),
             text: self.error(id)?,
@@ -144,19 +124,9 @@ impl LauncherState {
         let id = e.id;
         let mut tools = vec![];
         // Nothing to change under a running install.
-        if self.job(id).is_none() {
-            if let Some(installed) = self.installed(id) {
-                tools.push(self.act("Show in folder", move |s| s.reveal(id)));
-                if installed.source == InstallSource::Release && e.native().is_some() {
-                    tools.push(self.act("Build from source", move |s| {
-                        s.install(id, Method::Source);
-                    }));
-                }
-                tools.push(self.act("Uninstall", move |s| s.uninstall(id)));
-            }
-            if self.has_build_cache(e) {
-                tools.push(self.act("Clear build cache", move |s| s.clear_build_cache(id)));
-            }
+        if self.job(id).is_none() && self.installed(id).is_some() {
+            tools.push(self.act("Show in folder", move |s| s.reveal(id)));
+            tools.push(self.act("Uninstall", move |s| s.uninstall(id)));
         }
         let hidden = self.is_hidden(id);
         let label = if hidden {

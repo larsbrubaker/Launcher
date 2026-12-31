@@ -8,8 +8,6 @@
 //! launcher.json            this file
 //! apps/<id>/<version>/     an installed copy
 //! downloads/               release archives while they download
-//! src/<repo>/              source checkouts for from-source builds, laid out side by side
-//!                          as in the rust-apps superproject (agg-gui beside the app)
 //! ```
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -51,19 +49,6 @@ impl Paths {
     pub fn downloads_dir(&self) -> PathBuf {
         self.root.join("downloads")
     }
-    pub fn src_dir(&self) -> PathBuf {
-        self.root.join("src")
-    }
-    /// Checkout folder for `owner/name`: the repository name alone, so relative paths like
-    /// `../agg-gui` resolve between checkouts exactly as in the superproject.
-    pub fn checkout_dir(&self, repo: &str) -> PathBuf {
-        self.src_dir().join(repo_name(repo))
-    }
-}
-
-/// `name` of `owner/name`.
-pub fn repo_name(repo: &str) -> &str {
-    repo.rsplit('/').next().unwrap_or(repo)
 }
 
 /// How an installed copy got here.
@@ -71,22 +56,23 @@ pub fn repo_name(repo: &str) -> &str {
 pub enum InstallSource {
     /// Unpacked from a GitHub Release asset.
     Release,
-    /// Built locally from the repository's default branch.
+    /// Built on this computer, by a launcher from before 0.2.2. It stays, opens and
+    /// uninstalls as any other, and the next update replaces it with a download.
     Source,
 }
 
 /// One installed app.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Installed {
-    /// Display version: the release tag without its `v`, or the crate version of a source
-    /// build.
+    /// Display version: the release tag without its `v`, or the crate version of an
+    /// old source build.
     pub version: String,
     pub source: InstallSource,
     /// The program to start, relative to the install folder.
     pub program: PathBuf,
     /// Install folder relative to `apps/<id>/`.
     pub folder: String,
-    /// The release tag (release installs) or the commit built (source installs): what the
+    /// The release tag (release installs) or the commit built (old source builds): what the
     /// update check compares against.
     pub revision: String,
     /// Seconds since the Unix epoch.
@@ -177,16 +163,5 @@ mod tests {
         settings.save(&paths).unwrap();
         assert_eq!(Settings::load(&paths), settings);
         remove_dir_if_present(&dir).unwrap();
-    }
-
-    #[test]
-    fn checkouts_sit_side_by_side() {
-        let paths = Paths {
-            root: PathBuf::from("/data"),
-        };
-        assert_eq!(
-            paths.checkout_dir("larsbrubaker/agg-gui"),
-            PathBuf::from("/data/src/agg-gui")
-        );
     }
 }

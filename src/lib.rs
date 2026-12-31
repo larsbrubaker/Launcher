@@ -5,7 +5,7 @@
 //!
 //! - [`catalog`] — the built-in list of apps and libraries.
 //! - [`github`] — latest releases and last pushes from the GitHub API (cached).
-//! - [`install`] — release downloads, from-source builds, launching.
+//! - [`install`] — release downloads, launching.
 //! - [`store`] — the data folder and the saved settings.
 //! - [`self_update`] — the launcher updating itself from its own latest release.
 //! - [`state`] — `LauncherState`, the UI's model and actions.

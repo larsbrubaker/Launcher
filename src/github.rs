@@ -195,23 +195,6 @@ pub fn fetch_release(agent: &ureq::Agent, repo: &str) -> Result<Option<Release>,
     Ok(api_get(agent, &url)?.as_ref().and_then(parse_release))
 }
 
-/// The commit a remote branch points at, via `git ls-remote` (no API quota).
-pub fn remote_head(repo: &str, branch: Option<&str>) -> Option<String> {
-    let url = format!("https://github.com/{repo}.git");
-    let reference = branch.map_or("HEAD".to_string(), |b| format!("refs/heads/{b}"));
-    let output = crate::install::command("git")
-        .args(["ls-remote", &url, &reference])
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    String::from_utf8_lossy(&output.stdout)
-        .split_whitespace()
-        .next()
-        .map(str::to_string)
-}
-
 /// Download `url` to `dest`, calling `progress(done, total)` as bytes arrive. Stops with an
 /// error when `cancelled()` turns true.
 pub fn download(

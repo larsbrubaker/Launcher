@@ -89,6 +89,37 @@ fn a_card_follows_its_app_from_missing_to_updated() {
 }
 
 #[test]
+fn an_app_without_a_download_offers_only_the_browser() {
+    let e = sample();
+    let mut other = released("v1.1.0");
+    other["release"]["assets"][0]["name"] = "notes.txt".into();
+    for repos in [serde_json::json!({}), serde_json::json!({ e.repo: other })] {
+        let look = launcher("none", Settings::default(), repos).look(e);
+        assert_eq!(look.state, "No download yet");
+        assert_eq!(labels(&look.actions), [("Try in browser", false)]);
+    }
+}
+
+/// Launchers before 0.2.2 could build an app on this computer.
+#[test]
+fn a_copy_built_from_source_stays_until_a_download_replaces_it() {
+    let e = sample();
+    let mut settings = copy(e.id, "1.1.0");
+    let built = settings.installed.get_mut(e.id).unwrap();
+    (built.source, built.revision) = (InstallSource::Source, "0123abc".into());
+    let look = |repos| launcher("built", settings.clone(), repos).look(e);
+
+    let alone = look(serde_json::json!({}));
+    assert_eq!(alone.state, "Installed · 1.1.0");
+    assert_eq!(labels(&alone.actions), [("Open", false)]);
+
+    let replaced = look(serde_json::json!({ e.repo: released("v1.1.0") }));
+    assert_eq!(replaced.tone, Tone::Offer);
+    let both = [("Open", false), ("Update to 1.1.0", true)];
+    assert_eq!(labels(&replaced.actions), both);
+}
+
+#[test]
 fn updates_come_first() {
     let e = CATALOG
         .iter()
@@ -120,12 +151,7 @@ fn details_hold_the_facts_and_the_lesser_actions() {
     assert_eq!(facts[..5], expected);
     assert_eq!(facts[5].0, "Folder");
     let tools: Vec<_> = details.tools.iter().map(|t| t.label.as_str()).collect();
-    let expected = [
-        "Show in folder",
-        "Build from source",
-        "Uninstall",
-        "Hide from the list",
-    ];
+    let expected = ["Show in folder", "Uninstall", "Hide from the list"];
     assert_eq!(tools, expected);
     assert_eq!(
         labels(&details.links),

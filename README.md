@@ -16,19 +16,18 @@ launcher. Built on [agg-gui](https://github.com/larsbrubaker/agg-gui), like the 
   NativeInstaller setup beside the zip (`<app>-<version>-windows-x86_64-setup.exe`, packed
   with `ni_payload::RUST_APPS_MAGIC`) is preferred: [ni-payload](https://crates.io/crates/ni-payload)
   checks every file's SHA-256 and swaps the new version in all or nothing.
-- **Build and install** is used when an app has no release for this platform yet: the launcher
-  shallow-clones the app and the sibling repositories it needs (agg-gui, agg-rust, …) side by
-  side, runs `cargo build --release`, and installs the program. Needs git and Rust.
-- **Update** appears when a newer release is published, or new commits land for an app built
-  from source. **Update N apps** in the toolbar updates them all.
+- An app with no download for this system says **No download yet** and offers its browser version.
+  The launcher installs published downloads only; it never builds an app on your computer.
+- **Update** appears when a newer release is published. **Update N apps** in the toolbar updates
+  them all. An app that a launcher before 0.2.2 built from source is offered the download.
 - **The launcher updates itself**: a release build shows a banner when a newer launcher is
   published. On Windows it downloads and starts the setup, then closes; on macOS and Linux it
   swaps the new version in beside the running one and restarts (or opens the release page
   when that folder is not writable).
 - Web-only apps and the libraries open their live demos in the browser.
 - **Details** on a card: what the app does, its versions, size and folder, links to its web demo
-  and source, and the lesser actions: show the install folder, uninstall, build from source,
-  clear the build cache, hide the app. If something fails, the reason is there.
+  and source, and the lesser actions: show the install folder, uninstall, hide
+  the app. If something fails, the reason is there.
 - Two views: a grid of cards, or a list with one line per app. Apps and games are under their
   own headings, by name or by last update. **Updates first** in the toolbar makes them one list
   with the updates at the top.
@@ -38,8 +37,9 @@ The icon is drawn by `src/icon.rs` (window icon) and written to `assets/icon/` b
 
 Everything lives in one per-user folder (`%LOCALAPPDATA%\RustAppsLauncher` on Windows,
 `~/Library/Application Support/RustAppsLauncher` on macOS, `~/.local/share/RustAppsLauncher`
-on Linux): `apps/` (installed copies), `src/` (source checkouts and their build caches),
-`launcher.json` (settings) and `github_cache.json`.
+on Linux): `apps/` (installed copies),
+`launcher.json` (settings) and `github_cache.json`. A `src/` folder there is left from a launcher
+before 0.2.2, which built apps from source; it can be deleted.
 
 GitHub data is cached for 15 minutes. Unauthenticated API use is limited to 60 calls an hour;
 set `GITHUB_TOKEN` to lift that.
