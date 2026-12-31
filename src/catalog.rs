@@ -348,7 +348,7 @@ pub const CATALOG: &[AppEntry] = &[
     },
     AppEntry {
         id: "dogear",
-        name: "Dogear",
+        name: "Dog Ear",
         name_split: 3,
         tagline: "Podcasts and audiobooks",
         description: "Opens on what you are listening to. Search shows and free audiobooks, add your own files, and use the car view on the road.",
