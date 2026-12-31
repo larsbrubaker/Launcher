@@ -346,6 +346,19 @@ pub const CATALOG: &[AppEntry] = &[
         icon: '\u{f025}',
         accent: (0xc7, 0x5b, 0x12),
     },
+    AppEntry {
+        id: "dogear",
+        name: "Dogear",
+        name_split: 3,
+        tagline: "Podcasts and audiobooks",
+        description: "Opens on what you are listening to. Search shows and free audiobooks, add your own files, and use the car view on the road.",
+        repo: "larsbrubaker/Dogear",
+        demo_url: Some("https://larsbrubaker.github.io/Dogear/"),
+        delivery: Delivery::Web,
+        section: Section::Apps,
+        icon: '\u{f02e}',
+        accent: (0xc7, 0x85, 0x12),
+    },
     // ---- Libraries: live demos and source ----
     AppEntry {
         id: "agg-gui",
@@ -522,6 +535,14 @@ mod tests {
         let build = find("funk-foundry").unwrap().native().unwrap();
         assert_eq!(build.bin, "funk-foundry");
         assert_eq!(build.platforms, &DESKTOP);
+    }
+
+    #[test]
+    fn dogear_is_an_app_that_opens_in_the_browser() {
+        let entry = find("dogear").unwrap();
+        assert_eq!(entry.section, Section::Apps);
+        assert!(entry.native().is_none());
+        assert_eq!(entry.demo_url, Some("https://larsbrubaker.github.io/Dogear/"));
     }
 
     #[test]
