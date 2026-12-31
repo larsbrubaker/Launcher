@@ -101,6 +101,9 @@ pub use launcher_kit::SortMode;
 pub struct Settings {
     pub installed: BTreeMap<String, Installed>,
     pub hidden: BTreeSet<String>,
+    /// Saved under a new name since 0.2.1, so everyone starts from the order by name: cards no
+    /// longer show the dates that the old default, newest first, went by.
+    #[serde(rename = "order")]
     pub sort: SortMode,
     pub list_view: bool,
 }
@@ -159,7 +162,7 @@ mod tests {
         let paths = Paths { root: dir.clone() };
         let mut settings = Settings::default();
         settings.hidden.insert("antidote".into());
-        settings.sort = SortMode::Name;
+        settings.sort = SortMode::RecentlyUpdated;
         settings.installed.insert(
             "hdtreemap".into(),
             Installed {

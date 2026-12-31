@@ -29,8 +29,9 @@ launcher. Built on [agg-gui](https://github.com/larsbrubaker/agg-gui), like the 
 - **Details** on a card: what the app does, its versions, size and folder, links to its web demo
   and source, and the lesser actions: show the install folder, uninstall, build from source,
   clear the build cache, hide the app. If something fails, the reason is there.
-- Two views: a grid of cards, or a list with one line per app. **Updates first** in the
-  toolbar puts apps with an update at the top.
+- Two views: a grid of cards, or a list with one line per app. Apps and games are under their
+  own headings, by name or by last update. **Updates first** in the toolbar makes them one list
+  with the updates at the top.
 
 The icon is drawn by `src/icon.rs` (window icon) and written to `assets/icon/` by
 `cargo run --release --example make_icon` (PNGs and `launcher.ico` for the release exe).
@@ -80,7 +81,7 @@ GitHub); `LAUNCHER_HOME=<dir>` uses another data folder.
 
 Add an `AppEntry` to `src/catalog.rs`: its repository, the Cargo package and binary that
 make the desktop program, and the sibling repositories its `Cargo.toml` reaches by
-relative path.
+relative path. Its `section` is the heading or tab it is listed under.
 
 ## Sharing the launcher UI
 

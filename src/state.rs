@@ -414,7 +414,7 @@ impl LauncherState {
         let settings = self.0.settings.borrow();
         CATALOG
             .iter()
-            .filter(|e| e.section == section && settings.hidden.contains(e.id))
+            .filter(|e| e.section.tab() == section && settings.hidden.contains(e.id))
             .count()
     }
 
@@ -423,9 +423,9 @@ impl LauncherState {
         let section = self.section();
         let settings = self.0.settings.borrow();
         let cache = self.0.cache.borrow();
-        launcher_kit::visible(
+        let mut entries = launcher_kit::visible(
             CATALOG.iter().filter(|e| {
-                e.section == section && self.show_hidden() == settings.hidden.contains(e.id)
+                e.section.tab() == section && self.show_hidden() == settings.hidden.contains(e.id)
             }),
             &self.0.search.borrow(),
             settings.sort,
@@ -436,7 +436,17 @@ impl LauncherState {
                 None => 2,
             },
             |e| cache.repos.get(e.repo).and_then(|i| i.pushed_at.clone()).unwrap_or_default(),
-        )
+        );
+        if self.grouped() {
+            entries.sort_by_key(|e| e.section);
+        }
+        entries
+    }
+
+    /// Whether apps and games are listed under their own headings. "Updates first" is one list,
+    /// so that every update is at its top.
+    pub fn grouped(&self) -> bool {
+        self.section() == Section::Apps && self.sort() != SortMode::InstalledFirst
     }
 
     /// Changes whenever the set or order of cards changes.
@@ -503,7 +513,7 @@ impl LauncherState {
     // ------------------------------------------------------------------ actions
 
     pub fn set_section(&self, section: Section) {
-        self.0.section.set(section);
+        self.0.section.set(section.tab());
         self.0.show_hidden.set(false);
         self.changed();
     }

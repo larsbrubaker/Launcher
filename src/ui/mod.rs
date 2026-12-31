@@ -214,6 +214,13 @@ impl launcher_kit::Catalog for LauncherState {
     fn visible_entries(&self) -> Vec<&'static AppEntry> {
         self.visible_entries()
     }
+    fn group(&self, e: &'static AppEntry) -> &'static str {
+        if self.grouped() {
+            e.section.label()
+        } else {
+            ""
+        }
+    }
     fn entry_version(&self, e: &'static AppEntry) -> u64 {
         self.card_version(e)
     }

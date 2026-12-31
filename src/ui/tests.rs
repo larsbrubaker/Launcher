@@ -252,3 +252,28 @@ fn every_app_lays_out_as_a_card_a_row_and_its_details() {
         assert_nothing_is_cut_off(window.root(), "Details", false, e.id);
     }
 }
+
+#[test]
+fn apps_then_games_each_by_name_unless_updates_come_first() {
+    let settings = copy("solitaire", "1.0.0");
+    let solitaire = crate::catalog::find("solitaire").unwrap().repo;
+    let repos = serde_json::json!({ solitaire: released("v1.1.0") });
+    let s = launcher("groups", settings, repos);
+    let listed = || -> Vec<(&str, String)> {
+        let entries = s.visible_entries().into_iter();
+        entries.map(|e| (Catalog::group(&s, e), e.name.to_lowercase())).collect()
+    };
+    let all = listed();
+    assert!(all.is_sorted(), "{all:?}");
+    let games: Vec<_> = all.iter().filter(|(g, _)| *g == "Games").map(|(_, n)| n.as_str()).collect();
+    assert_eq!(games, ["antidote", "astrorock", "critters", "marbles", "solitaire"]);
+
+    s.set_search("solitaire");
+    assert_eq!(listed(), [("Games", "solitaire".to_string())]);
+    s.set_search("");
+    s.set_sort(SortMode::InstalledFirst);
+    assert_eq!(listed()[0], ("", "solitaire".to_string()));
+
+    s.set_hidden("marbles", true);
+    assert_eq!(s.hidden_count(), 1, "a hidden game counts on the Apps tab");
+}

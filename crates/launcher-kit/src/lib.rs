@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 /// How the grid is ordered.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SortMode {
-    #[default]
     RecentlyUpdated,
+    #[default]
     Name,
     /// Apps with an update, then the other installed ones, then the rest.
     InstalledFirst,
@@ -24,8 +24,8 @@ pub enum SortMode {
 
 impl SortMode {
     pub const ALL: [SortMode; 3] = [
-        SortMode::RecentlyUpdated,
         SortMode::Name,
+        SortMode::RecentlyUpdated,
         SortMode::InstalledFirst,
     ];
 
@@ -70,6 +70,11 @@ pub trait Catalog: Clone + 'static {
     fn set_list_view(&self, list: bool);
     fn grid_version(&self) -> u64;
     fn visible_entries(&self) -> Vec<&'static Self::Entry>;
+    /// The heading `e` is listed under, or "" for none. Neighbours in `visible_entries` with the
+    /// same heading share it, so the host orders its entries by group.
+    fn group(&self, _e: &'static Self::Entry) -> &'static str {
+        ""
+    }
     fn entry_version(&self, e: &'static Self::Entry) -> u64;
     fn look(&self, e: &'static Self::Entry) -> Look;
     fn details(&self, e: &'static Self::Entry) -> Details;
@@ -280,12 +285,22 @@ fn entries(state: &impl Catalog) -> Box<dyn Widget> {
                 return empty_message(&s);
             }
             let list = s.list_view();
-            let cells = entries.into_iter().map(|e| entry(&s, e, list)).collect();
-            Box::new(if list {
-                grid::CardGrid::list(cells)
-            } else {
-                grid::CardGrid::new(cells)
-            })
+            let mut column = FlexColumn::new()
+                .with_gap(0.0)
+                .with_h_anchor(HAnchor::STRETCH);
+            for (i, group) in entries.chunk_by(|a, b| s.group(a) == s.group(b)).enumerate() {
+                let label = s.group(group[0]);
+                if !label.is_empty() {
+                    column = column.add(heading(&s, label, i == 0));
+                }
+                let cells = group.iter().map(|e| entry(&s, e, list)).collect();
+                column = column.add(Box::new(if list {
+                    grid::CardGrid::list(cells)
+                } else {
+                    grid::CardGrid::new(cells)
+                }));
+            }
+            Box::new(column)
         },
     )
     .with_h_anchor(HAnchor::STRETCH);
@@ -299,6 +314,19 @@ fn entries(state: &impl Catalog) -> Box<dyn Widget> {
             .horizontal(false)
             .with_h_anchor(HAnchor::STRETCH)
             .with_v_anchor(VAnchor::STRETCH),
+    )
+}
+
+/// A group's name above its cards, set apart from the group before it.
+fn heading(state: &impl Catalog, label: &'static str, first: bool) -> Box<dyn Widget> {
+    let bold = Arc::clone(&state.fonts().bold);
+    let height = if first { 30.0 } else { 54.0 };
+    Box::new(
+        Painted::new(Size::new(0.0, height), move |ctx, _w, _h| {
+            ctx.set_fill_color(ctx.visuals().text_color);
+            text_left(ctx, &bold, 16.0, label, 0.0, 18.0);
+        })
+        .stretch(),
     )
 }
 

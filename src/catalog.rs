@@ -6,11 +6,31 @@
 
 use crate::platform::Os;
 
-/// Which tab an entry is listed under.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What kind of entry it is, in the order they are listed. Apps and games share the Apps tab,
+/// each under its own heading.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Section {
     Apps,
+    Games,
     Libraries,
+}
+
+impl Section {
+    /// The tab this section is on, named after its first section.
+    pub fn tab(self) -> Section {
+        match self {
+            Section::Apps | Section::Games => Section::Apps,
+            Section::Libraries => Section::Libraries,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Section::Apps => "Apps",
+            Section::Games => "Games",
+            Section::Libraries => "Libraries",
+        }
+    }
 }
 
 /// How an entry is installed and started.
@@ -286,7 +306,7 @@ pub const CATALOG: &[AppEntry] = &[
         repo: "larsbrubaker/antidote",
         demo_url: Some("https://larsbrubaker.github.io/antidote/"),
         delivery: native("antidote-native", "antidote-native", &AGG_BOX2D, &DESKTOP),
-        section: Section::Apps,
+        section: Section::Games,
         icon: '\u{f0c3}',
         accent: (0x2e, 0xa0, 0x43),
     },
@@ -299,7 +319,7 @@ pub const CATALOG: &[AppEntry] = &[
         repo: "larsbrubaker/solitaire",
         demo_url: Some("https://larsbrubaker.github.io/solitaire/"),
         delivery: native("solitaire-native", "solitaire-native", &AGG, &DESKTOP),
-        section: Section::Apps,
+        section: Section::Games,
         icon: '\u{f004}',
         accent: (0xc6, 0x28, 0x28),
     },
@@ -312,7 +332,7 @@ pub const CATALOG: &[AppEntry] = &[
         repo: "larsbrubaker/AstroRock",
         demo_url: Some("https://larsbrubaker.github.io/AstroRock/"),
         delivery: native("astrorock-native", "astrorock-native", &AGG, &DESKTOP),
-        section: Section::Apps,
+        section: Section::Games,
         icon: '\u{f135}',
         accent: (0x5b, 0x3c, 0x88),
     },
@@ -325,7 +345,7 @@ pub const CATALOG: &[AppEntry] = &[
         repo: "larsbrubaker/Critters",
         demo_url: Some("https://larsbrubaker.github.io/Critters/"),
         delivery: native("critters-native", "critters-native", &AGG_BOX2D, &DESKTOP),
-        section: Section::Apps,
+        section: Section::Games,
         icon: '\u{f1b0}',
         accent: (0xd9, 0x8a, 0x1c),
     },
@@ -371,7 +391,7 @@ pub const CATALOG: &[AppEntry] = &[
         repo: "larsbrubaker/marbles",
         demo_url: Some("https://gf.games/play/marbles/"),
         delivery: Delivery::Web,
-        section: Section::Apps,
+        section: Section::Games,
         icon: '\u{f111}',
         accent: (0x2a, 0x7f, 0xb8),
     },
@@ -561,7 +581,7 @@ mod tests {
     #[test]
     fn marbles_plays_in_the_browser() {
         let entry = find("marbles").unwrap();
-        assert_eq!(entry.section, Section::Apps);
+        assert_eq!(entry.section, Section::Games);
         assert!(entry.native().is_none());
         assert_eq!(entry.demo_url, Some("https://gf.games/play/marbles/"));
     }
