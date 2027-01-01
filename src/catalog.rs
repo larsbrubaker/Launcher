@@ -351,10 +351,10 @@ pub const CATALOG: &[AppEntry] = &[
         name: "Dog Ear",
         name_split: 3,
         tagline: "Podcasts and audiobooks",
-        description: "Opens on what you are listening to. Search shows and free audiobooks, add your own files, and use the car view on the road.",
+        description: "Read, follow along or listen to classic books. Play podcasts, audiobooks and your own audio files.",
         repo: "larsbrubaker/Dogear",
-        demo_url: Some("https://larsbrubaker.github.io/Dogear/"),
-        delivery: Delivery::Web,
+        demo_url: Some("https://dogear.stream/"),
+        delivery: native("dogear", &MAC_ONLY),
         section: Section::Apps,
         icon: '\u{f02e}',
         accent: (0xc7, 0x85, 0x12),
@@ -538,11 +538,13 @@ mod tests {
     }
 
     #[test]
-    fn dogear_is_an_app_that_opens_in_the_browser() {
+    fn dogear_offers_native_mac_and_web() {
         let entry = find("dogear").unwrap();
         assert_eq!(entry.section, Section::Apps);
-        assert!(entry.native().is_none());
-        assert_eq!(entry.demo_url, Some("https://larsbrubaker.github.io/Dogear/"));
+        let build = entry.native().unwrap();
+        assert_eq!(build.bin, "dogear");
+        assert_eq!(build.platforms, &MAC_ONLY);
+        assert_eq!(entry.demo_url, Some("https://dogear.stream/"));
     }
 
     #[test]
